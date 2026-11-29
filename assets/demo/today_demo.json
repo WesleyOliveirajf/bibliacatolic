@@ -1,0 +1,75 @@
+{
+  "isDemo": true,
+  "demoNotice": "Dia de demonstração local. Os textos abaixo são originais de teste para validar leitura e navegação — não correspondem ao Lecionário oficial.",
+  "isoDate": "2026-11-29",
+  "displayDate": "Domingo • Dia de demonstração",
+  "liturgicalSeason": "Tempo do Advento (exemplo)",
+  "liturgicalColorName": "Roxo",
+  "liturgicalColorHex": "#6A3D8A",
+  "celebrationRank": "Solenidade demonstrativa",
+  "celebrationTitle": "1º Domingo do Advento — Exemplo de Layout",
+  "saintOfTheDay": "Exemplo de memória litúrgica (dados demonstrativos)",
+  "sundayCycle": "Ano A (demo)",
+  "weekdayCycle": "Ciclo I (demo)",
+  "readings": [
+    {
+      "id": "reading-first",
+      "kind": "1ª Leitura",
+      "reference": "Is 2,1-5 (referência demonstrativa)",
+      "title": "Convite à vigilância e à paz",
+      "sourceCredit": "Texto original de demonstração — sem vínculo com edição litúrgica oficial",
+      "paragraphs": [
+        "Este é um texto demonstrativo escrito exclusivamente para validar o ritmo visual, o espaçamento entre parágrafos e o contraste de leitura na tela de detalhe.",
+        "Na etapa com conteúdo autorizado, esta seção exibirá fielmente a Primeira Leitura licenciada para a data litúrgica corrente, sempre acompanhada do crédito oficial da tradução.",
+        "Quando faltar o texto licenciado para o dia, o site apresentará a referência bíblica com um atalho para leitura."
+      ]
+    },
+    {
+      "id": "reading-psalm",
+      "kind": "Salmo Responsorial",
+      "reference": "Sl 121 (referência demonstrativa)",
+      "title": "Caminho alegre rumo à casa de oração",
+      "sourceCredit": "Texto original de demonstração — sem vínculo com edição litúrgica oficial",
+      "paragraphs": [
+        "Refrão demonstrativo: Caminhemos com esperança e serenidade ao encontro da luz.",
+        "Estrofe de exemplo para conferir a legibilidade de versos curtos, recuos e escalonamento de fonte ampliada para acessibilidade.",
+        "Outra estrofe demonstrativa confirmando que o texto permanece confortável tanto no tema claro quanto nos temas escuro e sépia."
+      ]
+    },
+    {
+      "id": "reading-second",
+      "kind": "2ª Leitura",
+      "reference": "Rm 13,11-14 (referência demonstrativa)",
+      "title": "Despertar para um novo tempo",
+      "sourceCredit": "Texto original de demonstração — sem vínculo com edição litúrgica oficial",
+      "paragraphs": [
+        "Trecho demonstrativo criado para testar leituras de extensão média em telas móveis de uso com uma mão.",
+        "Cada leitura possui sua própria área de controle de áudio no detalhe, preparada para integração com TTS nativo na etapa seguinte."
+      ]
+    },
+    {
+      "id": "reading-gospel",
+      "kind": "Evangelho",
+      "reference": "Mt 24,37-44 (referência demonstrativa)",
+      "title": "Atenção serena e prontidão no cotidiano",
+      "sourceCredit": "Texto original de demonstração — sem vínculo com edição litúrgica oficial",
+      "paragraphs": [
+        "Este trecho original de teste representa o Evangelho na ordem definida pelo SDD: Celebração, Leituras e Reflexão.",
+        "O controle de fonte permite ajustar o tamanho do corpo textual imediatamente para favorecer conforto prolongado e acessibilidade.",
+        "Nenhuma frase aqui reproduz traduções bíblicas ou litúrgicas protegidas por direitos autorais."
+      ]
+    }
+  ],
+  "reflection": {
+    "id": "reflection-demo-1",
+    "title": "Começar o dia com atenção e silêncio",
+    "anchorReference": "Mt 24,42 (referência demonstrativa)",
+    "anchorExcerpt": "Trecho-âncora ilustrativo: manter o coração desperto e disponível no tempo presente.",
+    "body": "Esta reflexão demonstrativa segue a estrutura fixa definida na seção 6.6 do SDD: leitura-âncora, texto breve de meditação, citação de apoio com referência, pergunta para reflexão pessoal e oração curta final.\n\nNo fluxo editorial futuro, cada reflexão diária passará por rascunho, revisão teológica humana, aprovação e agendamento com antecedência mínima de trinta dias. Neste template local, o texto serve exclusivamente para validar hierarquia visual, navegação a partir da tela Hoje e preparação do ponto de entrada para leitura em voz alta.",
+    "supportingQuote": "Citação demonstrativa de layout: a busca constante pela verdade une estudo atento e oração perseverante.",
+    "supportingReference": "Referência ilustrativa (CIC / Patrística pendente de licenciamento)",
+    "meditationQuestion": "Qual pequeno hábito concreto de silêncio ou leitura você pode reservar hoje para acompanhar o início deste tempo?",
+    "closingPrayer": "Oração demonstrativa: Concedei-nos serenidade para escutar, clareza para compreender e constância para viver o bem ao longo deste dia.",
+    "editorialStatus": "Demonstração local (não publicada)"
+  }
+}

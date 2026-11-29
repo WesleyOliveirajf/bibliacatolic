@@ -1,0 +1,606 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/sources/local_repositories.dart';
+import '../features/bible/bible_screen.dart';
+import '../features/history/church_history_screen.dart';
+import '../features/library/library_screen.dart';
+import '../features/popes/popes_screen.dart';
+import '../features/prayers/prayers_screen.dart';
+import '../features/search/search_screen.dart';
+import '../features/settings/settings_screen.dart';
+import '../features/today/today_screen.dart';
+import '../shared/widgets/liturgical_style.dart';
+import 'app_settings.dart';
+
+class AppShell extends StatefulWidget {
+  const AppShell({
+    super.key,
+    required this.dependencies,
+    required this.settings,
+    this.initialTab = 0,
+  });
+
+  final AppDependencies dependencies;
+  final AppSettingsController settings;
+  final int initialTab;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _NavSection {
+  const _NavSection({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
+
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+}
+
+class _AppShellState extends State<AppShell> {
+  static const _sections = [
+    _NavSection(
+      label: 'Hoje',
+      icon: Icons.wb_sunny_outlined,
+      selectedIcon: Icons.wb_sunny_rounded,
+    ),
+    _NavSection(
+      label: 'Bíblia',
+      icon: Icons.menu_book_outlined,
+      selectedIcon: Icons.menu_book_rounded,
+    ),
+    _NavSection(
+      label: 'Biblioteca',
+      icon: Icons.local_library_outlined,
+      selectedIcon: Icons.local_library_rounded,
+    ),
+    _NavSection(
+      label: 'Orações',
+      icon: Icons.volunteer_activism_outlined,
+      selectedIcon: Icons.volunteer_activism_rounded,
+    ),
+    _NavSection(
+      label: 'Papas',
+      icon: Icons.account_balance_outlined,
+      selectedIcon: Icons.account_balance_rounded,
+    ),
+    _NavSection(
+      label: 'História',
+      icon: Icons.history_edu_outlined,
+      selectedIcon: Icons.history_edu_rounded,
+    ),
+  ];
+  static const _popesIndex = 4;
+  late int _currentIndex;
+  late bool _visitedPopes;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialTab.clamp(0, _sections.length - 1);
+    _visitedPopes = _currentIndex == _popesIndex;
+  }
+
+  void _selectSection(int index) {
+    setState(() {
+      _currentIndex = index;
+      if (index == _popesIndex) _visitedPopes = true;
+    });
+  }
+
+  void _openSearch() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SearchScreen(
+          dependencies: widget.dependencies,
+          settings: widget.settings,
+          onNavigateToLibraryTab: () {
+            if (mounted) _selectSection(2);
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(settings: widget.settings),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      TodayScreen(
+        repository: widget.dependencies.liturgyRepository,
+        audioService: widget.dependencies.audioService,
+        settings: widget.settings,
+      ),
+      BibleScreen(
+        repository: widget.dependencies.bibleRepository,
+        audioService: widget.dependencies.audioService,
+        settings: widget.settings,
+      ),
+      LibraryScreen(
+        repository: widget.dependencies.libraryRepository,
+        audioService: widget.dependencies.audioService,
+        settings: widget.settings,
+      ),
+      PrayersScreen(repository: widget.dependencies.liturgyRepository),
+      if (_visitedPopes) const PopesScreen() else const SizedBox.shrink(),
+      const ChurchHistoryScreen(),
+    ];
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            _SiteHeader(
+              sections: _sections,
+              selectedIndex: _currentIndex,
+              onSelect: _selectSection,
+              onSearch: _openSearch,
+              onSettings: _openSettings,
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _currentIndex,
+                sizing: StackFit.expand,
+                children: [
+                  for (var index = 0; index < pages.length; index++)
+                    ExcludeFocus(
+                      excluding: index != _currentIndex,
+                      child: Center(
+                        child: SizedBox(
+                          width: index == 0 || index == _popesIndex
+                              ? 1200
+                              : 880,
+                          height: double.infinity,
+                          child: pages[index],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SiteHeader extends StatelessWidget {
+  const _SiteHeader({
+    required this.sections,
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.onSearch,
+    required this.onSettings,
+  });
+
+  final List<_NavSection> sections;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onSearch;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        border: Border(
+          bottom: BorderSide(
+            color: colors.outlineVariant.withValues(alpha: 0.9),
+          ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Filete litúrgico discreto no topo (bordô -> dourado -> bordô).
+          Container(
+            height: 2.5,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  colors.primary.withValues(alpha: 0.85),
+                  colors.tertiary.withValues(alpha: 0.9),
+                  colors.primary.withValues(alpha: 0.85),
+                ],
+              ),
+            ),
+          ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1220),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final textScale = MediaQuery.textScalerOf(context).scale(14);
+                  final scaleFactor = (textScale / 14).clamp(1.0, 2.0);
+                  final wide = constraints.maxWidth >= 900 * scaleFactor;
+                  final showTagline =
+                      constraints.maxWidth >= 1060 * scaleFactor;
+
+                  final brand = _BrandButton(
+                    compact: !wide,
+                    showTagline: showTagline,
+                    onTap: () => onSelect(0),
+                  );
+
+                  final navTabs = [
+                    for (var index = 0; index < sections.length; index++)
+                      _NavPillButton(
+                        section: sections[index],
+                        selected: index == selectedIndex,
+                        compact: !wide,
+                        onTap: () => onSelect(index),
+                      ),
+                  ];
+
+                  final desktopNav = Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHigh.withValues(
+                        alpha: 0.65,
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: colors.outlineVariant.withValues(alpha: 0.75),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < navTabs.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 2),
+                          navTabs[i],
+                        ],
+                      ],
+                    ),
+                  );
+
+                  final mobileNav = Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: navTabs,
+                    ),
+                  );
+
+                  final actions = Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _SearchActionButton(
+                        key: const Key('top_search_button'),
+                        wide: wide,
+                        onPressed: onSearch,
+                      ),
+                      SizedBox(width: wide ? 8 : 6),
+                      _SettingsActionButton(
+                        key: const Key('top_settings_button'),
+                        onPressed: onSettings,
+                      ),
+                    ],
+                  );
+
+                  return Padding(
+                    padding: EdgeInsets.symmetric(horizontal: wide ? 24 : 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: wide ? 12 : 5,
+                          ),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                flex: wide ? 0 : 1,
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: brand,
+                                ),
+                              ),
+                              if (wide) ...[
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: desktopNav,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                              ] else
+                                const SizedBox(width: 8),
+                              actions,
+                            ],
+                          ),
+                        ),
+                        if (!wide) mobileNav,
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BrandButton extends StatelessWidget {
+  const _BrandButton({
+    required this.compact,
+    required this.showTagline,
+    required this.onTap,
+  });
+
+  final bool compact;
+  final bool showTagline;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(2, compact ? 2 : 4, 10, compact ? 2 : 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: compact ? 34 : 38,
+                height: compact ? 36 : 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      colors.primary,
+                      Color.lerp(colors.primary, colors.tertiary, 0.28) ??
+                          colors.primary,
+                    ],
+                  ),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(20),
+                    bottom: Radius.circular(10),
+                  ),
+                  border: Border.all(
+                    color: colors.tertiary.withValues(alpha: 0.4),
+                    width: 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.primary.withValues(alpha: 0.22),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: LiturgicalCross(color: colors.onPrimary),
+              ),
+              const SizedBox(width: 11),
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Estudo Bíblico',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (showTagline) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'LITURGIA • ESCRITURA • TRADIÇÃO',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 9.5,
+                          letterSpacing: 1.0,
+                          fontWeight: FontWeight.w600,
+                          color: colors.tertiary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavPillButton extends StatelessWidget {
+  const _NavPillButton({
+    required this.section,
+    required this.selected,
+    required this.compact,
+    required this.onTap,
+  });
+
+  final _NavSection section;
+  final bool selected;
+  final bool compact;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    final foreground = selected ? colors.onPrimary : colors.onSurfaceVariant;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 9 : 13,
+              vertical: compact ? 5 : 8,
+            ),
+            decoration: BoxDecoration(
+              color: selected
+                  ? colors.primary
+                  : compact
+                  ? colors.surfaceContainerHigh.withValues(alpha: 0.65)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+              border: !selected && compact
+                  ? Border.all(
+                      color: colors.outlineVariant.withValues(alpha: 0.7),
+                    )
+                  : null,
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: colors.primary.withValues(alpha: 0.24),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  selected ? section.selectedIcon : section.icon,
+                  size: compact ? 15 : 17,
+                  color: foreground,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  section.label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: compact ? 13 : null,
+                    color: foreground,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    letterSpacing: 0.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchActionButton extends StatelessWidget {
+  const _SearchActionButton({
+    super.key,
+    required this.wide,
+    required this.onPressed,
+  });
+
+  final bool wide;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    if (wide) {
+      return OutlinedButton.icon(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: colors.onSurface,
+          backgroundColor: colors.surface,
+          side: BorderSide(color: colors.outlineVariant),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          minimumSize: const Size(0, 40),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+        icon: Icon(Icons.search_rounded, size: 18, color: colors.primary),
+        label: Text(
+          'Buscar',
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
+
+    return IconButton(
+      tooltip: 'Buscar',
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: colors.surfaceContainerHigh.withValues(alpha: 0.75),
+        foregroundColor: colors.onSurface,
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.8)),
+      ),
+      icon: const Icon(Icons.search_rounded, size: 20),
+    );
+  }
+}
+
+class _SettingsActionButton extends StatelessWidget {
+  const _SettingsActionButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return IconButton(
+      tooltip: 'Ajustes',
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: colors.surfaceContainerHigh.withValues(alpha: 0.75),
+        foregroundColor: colors.onSurface,
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.8)),
+      ),
+      icon: const Icon(Icons.tune_rounded, size: 20),
+    );
+  }
+}

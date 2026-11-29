@@ -1,0 +1,211 @@
+{
+  "isDemo": true,
+  "demoNotice": "Catálogo bíblico demonstrativo. Os versículos exibidos são textos originais de teste sem atribuição a traduções reais.",
+  "editions": [
+    {
+      "id": "catolico-demo",
+      "name": "Cânon Católico (Demo)",
+      "shortName": "Católico Demo",
+      "canon": "catholic",
+      "bookCountLabel": "73 livros previstos",
+      "description": "Catálogo demonstrativo representando o cânon católico (incluindo livros deuterocanônicos).",
+      "licenseNote": "Dados sintéticos de teste — sem texto de tradução real.",
+      "textAvailable": true,
+      "books": [
+        {
+          "id": "gn",
+          "name": "Gênesis",
+          "abbreviation": "Gn",
+          "testament": "Antigo Testamento",
+          "isDeuterocanonical": false,
+          "chapters": [
+            {
+              "number": 1,
+              "verses": [
+                {
+                  "number": 1,
+                  "text": "Texto demonstrativo original para Gênesis 1,1: validando numeração de versículo e leitura contínua."
+                },
+                {
+                  "number": 2,
+                  "text": "Texto demonstrativo original para Gênesis 1,2: conferindo espaçamento vertical e contraste no modo claro, escuro e sépia."
+                },
+                {
+                  "number": 3,
+                  "text": "Texto demonstrativo original para Gênesis 1,3: testando o aumento dinâmico da fonte sem quebra de alinhamento."
+                }
+              ]
+            },
+            {
+              "number": 2,
+              "verses": [
+                {
+                  "number": 1,
+                  "text": "Texto demonstrativo original para Gênesis 2,1: navegação entre capítulos preservando a edição selecionada."
+                },
+                {
+                  "number": 2,
+                  "text": "Texto demonstrativo original para Gênesis 2,2: segundo versículo de teste para o capítulo 2."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sb",
+          "name": "Sabedoria",
+          "abbreviation": "Sb",
+          "testament": "Antigo Testamento",
+          "isDeuterocanonical": true,
+          "chapters": [
+            {
+              "number": 1,
+              "verses": [
+                {
+                  "number": 1,
+                  "text": "Texto demonstrativo original para Sabedoria 1,1: exemplo de livro deuterocanônico presente no cânon católico."
+                },
+                {
+                  "number": 2,
+                  "text": "Texto demonstrativo original para Sabedoria 1,2: rotulagem informativa e neutra conforme a seção 9 do SDD."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "jo",
+          "name": "Evangelho segundo João",
+          "abbreviation": "Jo",
+          "testament": "Novo Testamento",
+          "isDeuterocanonical": false,
+          "chapters": [
+            {
+              "number": 1,
+              "verses": [
+                {
+                  "number": 1,
+                  "text": "Texto demonstrativo original para João 1,1: exemplo de abertura de capítulo no Novo Testamento."
+                },
+                {
+                  "number": 2,
+                  "text": "Texto demonstrativo original para João 1,2: preparado para receber texto licenciado via repositório."
+                }
+              ]
+            },
+            {
+              "number": 3,
+              "verses": [
+                {
+                  "number": 16,
+                  "text": "Texto demonstrativo original para a referência Jo 3,16: usado para testar busca local por referência e leitura em tela."
+                },
+                {
+                  "number": 17,
+                  "text": "Texto demonstrativo original para Jo 3,17: confirmando que a troca de edição mantém a posição quando o livro existe."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "protestante-demo",
+      "name": "Cânon Protestante (Demo)",
+      "shortName": "Protestante Demo",
+      "canon": "protestant",
+      "bookCountLabel": "66 livros previstos",
+      "description": "Catálogo demonstrativo representando o cânon protestante (66 livros, sem deuterocanônicos).",
+      "licenseNote": "Dados sintéticos de teste — sem texto de tradução real.",
+      "textAvailable": true,
+      "books": [
+        {
+          "id": "gn",
+          "name": "Gênesis",
+          "abbreviation": "Gn",
+          "testament": "Antigo Testamento",
+          "isDeuterocanonical": false,
+          "chapters": [
+            {
+              "number": 1,
+              "verses": [
+                {
+                  "number": 1,
+                  "text": "Versículo de teste do catálogo protestante demonstrativo para Gênesis 1,1, sem atribuição a tradução real."
+                },
+                {
+                  "number": 2,
+                  "text": "Versículo de teste do catálogo protestante demonstrativo para Gênesis 1,2, validando alternância de edição."
+                },
+                {
+                  "number": 3,
+                  "text": "Versículo de teste do catálogo protestante demonstrativo para Gênesis 1,3."
+                }
+              ]
+            },
+            {
+              "number": 2,
+              "verses": [
+                {
+                  "number": 1,
+                  "text": "Versículo de teste do catálogo protestante demonstrativo para Gênesis 2,1."
+                },
+                {
+                  "number": 2,
+                  "text": "Versículo de teste do catálogo protestante demonstrativo para Gênesis 2,2."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "jo",
+          "name": "Evangelho segundo João",
+          "abbreviation": "Jo",
+          "testament": "Novo Testamento",
+          "isDeuterocanonical": false,
+          "chapters": [
+            {
+              "number": 1,
+              "verses": [
+                {
+                  "number": 1,
+                  "text": "Versículo de teste do catálogo protestante demonstrativo para João 1,1."
+                },
+                {
+                  "number": 2,
+                  "text": "Versículo de teste do catálogo protestante demonstrativo para João 1,2."
+                }
+              ]
+            },
+            {
+              "number": 3,
+              "verses": [
+                {
+                  "number": 16,
+                  "text": "Versículo de teste do catálogo protestante demonstrativo para a referência Jo 3,16."
+                },
+                {
+                  "number": 17,
+                  "text": "Versículo de teste do catálogo protestante demonstrativo para Jo 3,17."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "septuaginta-demo",
+      "name": "Septuaginta — LXX (Prevista)",
+      "shortName": "Septuaginta (LXX)",
+      "canon": "septuagint",
+      "bookCountLabel": "Antigo Testamento em grego + tradução (Fase 3)",
+      "description": "Edição prevista para a Fase 3 com grego politônico (Unicode), tabela de mapeamento de versificação e tradução ao lado.",
+      "licenseNote": "Sem carga de texto real nesta etapa — pendente definição de edição crítica e tradução licenciada.",
+      "textAvailable": false,
+      "books": []
+    }
+  ]
+}

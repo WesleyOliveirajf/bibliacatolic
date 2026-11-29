@@ -1,0 +1,33 @@
+{
+  "isDemo": true,
+  "demoNotice": "Biblioteca demonstrativa sem textos protegidos. Conforme a seção 18 do SDD, na versão pública esta aba ficará oculta enquanto não houver conteúdo formalmente autorizado.",
+  "collections": [
+    {
+      "id": "cic",
+      "title": "Catecismo da Igreja Católica (CIC)",
+      "subtitle": "Navegação prevista por parte, seção e parágrafos oficiais (1 a 2865)",
+      "statusLabel": "Aguardando autorização formal",
+      "licenseRequirement": "Autorização da Libreria Editrice Vaticana / editora brasileira responsável.",
+      "plannedScope": "Quatro partes do CIC, numeração oficial de parágrafos e links diretos para citações bíblicas.",
+      "isContentAvailable": false
+    },
+    {
+      "id": "agostinho",
+      "title": "Santo Agostinho",
+      "subtitle": "Obras iniciais planejadas: Confissões, A Cidade de Deus e Sobre a Doutrina Cristã",
+      "statusLabel": "Aguardando verificação de tradução/licença",
+      "licenseRequirement": "A obra original é de domínio público, mas traduções modernas em português exigem licença ou verificação de domínio público.",
+      "plannedScope": "Navegação por obra, livro, capítulo e parágrafo, com referências cruzadas revisadas.",
+      "isContentAvailable": false
+    },
+    {
+      "id": "padres",
+      "title": "Padres da Igreja",
+      "subtitle": "Inácio de Antioquia, Ireneu, Atanásio, Basílio, Gregório de Nissa, João Crisóstomo, Jerônimo e Ambrósio",
+      "statusLabel": "Planejado para fase posterior",
+      "licenseRequirement": "Metadados obrigatórios por texto: tradutor, edição, ano e status de licença verificada.",
+      "plannedScope": "Biblioteca patrística curada ligada a versículos bíblicos e parágrafos do CIC.",
+      "isContentAvailable": false
+    }
+  ]
+}
