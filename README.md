@@ -23,3 +23,4 @@ O resultado fica em `build/web`.
 
 O Flutter Widget Preview oferece os tamanhos Desktop e Celular a partir de `lib/estudo_biblico_preview.dart`. As duas prévias usam o catálogo bíblico do Supabase e abrem na liturgia de hoje com dados de demonstração.
 # bibliacatolic
+# bibliacatolic
