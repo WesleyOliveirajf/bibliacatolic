@@ -80,6 +80,61 @@ class DailyReflection {
   }
 }
 
+class DailySaint {
+  const DailySaint({
+    required this.id,
+    required this.name,
+    required this.feastDate,
+    required this.title,
+    required this.summary,
+    required this.historyParagraphs,
+    required this.prayer,
+    this.prayerTitle = '',
+    this.imageAsset = 'assets/liturgy/pentecostes.jpg',
+  });
+
+  final String id;
+  final String name;
+  final String feastDate;
+  final String title;
+  final String summary;
+  final List<String> historyParagraphs;
+  final String prayer;
+  final String prayerTitle;
+  final String imageAsset;
+
+  String get fullHistory => historyParagraphs.join('\n\n');
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'feastDate': feastDate,
+    'title': title,
+    'summary': summary,
+    'historyParagraphs': historyParagraphs,
+    'prayer': prayer,
+    'prayerTitle': prayerTitle,
+    'imageAsset': imageAsset,
+  };
+
+  factory DailySaint.fromJson(Map<String, dynamic> json) {
+    final rawParagraphs =
+        json['historyParagraphs'] as List<dynamic>? ?? const [];
+    return DailySaint(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      feastDate: json['feastDate'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      summary: json['summary'] as String? ?? '',
+      historyParagraphs: rawParagraphs.map((item) => item.toString()).toList(),
+      prayer: json['prayer'] as String? ?? '',
+      prayerTitle: json['prayerTitle'] as String? ?? '',
+      imageAsset:
+          json['imageAsset'] as String? ?? 'assets/liturgy/pentecostes.jpg',
+    );
+  }
+}
+
 class LiturgicalDay {
   const LiturgicalDay({
     required this.isDemo,
@@ -92,6 +147,7 @@ class LiturgicalDay {
     required this.celebrationRank,
     required this.celebrationTitle,
     required this.saintOfTheDay,
+    this.saint,
     required this.sundayCycle,
     required this.weekdayCycle,
     required this.readings,
@@ -113,6 +169,7 @@ class LiturgicalDay {
   final String celebrationTitle;
   final String? celebrationImageAsset;
   final String saintOfTheDay;
+  final DailySaint? saint;
   final String sundayCycle;
   final String weekdayCycle;
   final List<LiturgicalReading> readings;
@@ -129,6 +186,7 @@ class LiturgicalDay {
     final rawReadings = json['readings'] as List<dynamic>? ?? const [];
     final rawReflection =
         json['reflection'] as Map<String, dynamic>? ?? const {};
+    final rawSaint = json['saint'];
     return LiturgicalDay(
       isDemo: json['isDemo'] as bool? ?? true,
       demoNotice: json['demoNotice'] as String? ?? '',
@@ -141,6 +199,9 @@ class LiturgicalDay {
       celebrationTitle: json['celebrationTitle'] as String? ?? '',
       celebrationImageAsset: json['celebrationImageAsset'] as String?,
       saintOfTheDay: json['saintOfTheDay'] as String? ?? '',
+      saint: rawSaint is Map<String, dynamic>
+          ? DailySaint.fromJson(rawSaint)
+          : null,
       sundayCycle: json['sundayCycle'] as String? ?? '',
       weekdayCycle: json['weekdayCycle'] as String? ?? '',
       readings: rawReadings

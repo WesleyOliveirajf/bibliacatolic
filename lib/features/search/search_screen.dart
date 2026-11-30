@@ -9,6 +9,8 @@ import '../../data/sources/local_repositories.dart';
 import '../../shared/widgets/async_state_views.dart';
 import '../../shared/widgets/demo_banner.dart';
 import '../../shared/widgets/liturgical_style.dart';
+import '../../shared/widgets/site_backdrop.dart';
+import '../../shared/widgets/site_footer.dart';
 import '../bible/bible_reader_screen.dart';
 import '../today/reading_detail_screen.dart';
 import '../today/reflection_detail_screen.dart';
@@ -170,9 +172,10 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Busca')),
-      body: Center(
+      body: SiteBackdrop(
+        child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
+          constraints: const BoxConstraints(maxWidth: 840),
           child: CustomScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
@@ -212,9 +215,16 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ContentData(:final data) => _buildResults(data),
               },
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16, 20, 16, 20),
+                  child: SiteFooter(),
+                ),
+              ),
             ],
           ),
         ),
+      ),
       ),
     );
   }

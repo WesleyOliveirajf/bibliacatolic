@@ -4,13 +4,17 @@ import '../../app/app_settings.dart';
 import '../../data/audio/audio_service.dart';
 import '../../data/models/content_state.dart';
 import '../../data/models/library_models.dart';
+import '../../data/repositories/bible_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../shared/widgets/async_state_views.dart';
 import '../../shared/widgets/demo_banner.dart';
 import '../../shared/widgets/liturgical_style.dart';
+import '../../shared/widgets/site_footer.dart';
 import '../bible/external_link_button.dart';
+import 'augustine_studies_screen.dart';
 import 'catechism_screen.dart';
 import 'cic_guide_screen.dart';
+import 'patristics_screen.dart';
 
 /// Tela Biblioteca: exibe catecismos abertos carregados do Supabase (como o
 /// Catecismo Maior de São Pio X), referências oficiais e coleções planejadas.
@@ -18,11 +22,13 @@ class LibraryScreen extends StatefulWidget {
   const LibraryScreen({
     super.key,
     required this.repository,
+    this.bibleRepository,
     this.audioService,
     this.settings,
   });
 
   final LibraryRepository repository;
+  final BibleRepository? bibleRepository;
   final AudioService? audioService;
   final AppSettingsController? settings;
 
@@ -103,6 +109,26 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  void _openPatristics() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const PatristicsScreen(showAppBar: true),
+      ),
+    );
+  }
+
+  void _openAugustineStudies() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AugustineStudiesScreen(
+          bibleRepository: widget.bibleRepository,
+          audioService: widget.audioService,
+          settings: widget.settings,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return switch (_state) {
@@ -122,6 +148,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         catalog: data,
         onOpenCatechism: _openCatechism,
         onOpenCicGuide: _openCicGuide,
+        onOpenPatristics: _openPatristics,
+        onOpenAugustineStudies: _openAugustineStudies,
       ),
     };
   }
@@ -132,11 +160,15 @@ class _LibraryContent extends StatelessWidget {
     required this.catalog,
     required this.onOpenCatechism,
     required this.onOpenCicGuide,
+    required this.onOpenPatristics,
+    required this.onOpenAugustineStudies,
   });
 
   final LibraryCatalog catalog;
   final void Function(CatechismEdition edition) onOpenCatechism;
   final VoidCallback onOpenCicGuide;
+  final VoidCallback onOpenPatristics;
+  final VoidCallback onOpenAugustineStudies;
 
   @override
   Widget build(BuildContext context) {
@@ -263,6 +295,15 @@ class _LibraryContent extends StatelessWidget {
                         label: 'Licenciamento',
                         value: collection.licenseRequirement,
                       ),
+                      if (collection.id == 'agostinho') ...[
+                        const SizedBox(height: 14),
+                        FilledButton.tonalIcon(
+                          key: const Key('library_open_augustine_button'),
+                          onPressed: onOpenAugustineStudies,
+                          icon: const Icon(Icons.menu_book_outlined),
+                          label: const Text('Abrir estudos de Santo Agostinho'),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -270,6 +311,12 @@ class _LibraryContent extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: 10),
+        const LiturgicalHeading('Patrística e Patriarcas'),
+        const SizedBox(height: 10),
+        _PatristicsEntryCard(onOpen: onOpenPatristics),
+        const SizedBox(height: 24),
+        const SiteFooter(),
       ],
     );
   }
@@ -452,6 +499,77 @@ class _ReferenceCatechismCard extends StatelessWidget {
                       label: 'Abrir no Vaticano',
                     ),
                 ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PatristicsEntryCard extends StatelessWidget {
+  const _PatristicsEntryCard({required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Card(
+      child: InkWell(
+        key: const Key('patristics_entry_card'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const LiturgicalIcon(Icons.history_edu_outlined),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Padres da Igreja e Patriarcas',
+                          style: theme.textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '22 biografias ilustradas · Séculos I a VIII',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Conheça os Padres Apostólicos, Apologistas, Patriarcas e '
+                'Doutores da Igreja, com retratos históricos e um breve '
+                'resumo de suas vidas.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                key: const Key('open_patristics_button'),
+                onPressed: onOpen,
+                icon: const Icon(Icons.groups_outlined),
+                label: const Text('Explorar Patrística'),
               ),
             ],
           ),

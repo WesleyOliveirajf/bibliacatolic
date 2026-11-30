@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/sources/local_repositories.dart';
@@ -31,7 +32,7 @@ class _EstudoBiblicoAppState extends State<EstudoBiblicoApp> {
     super.initState();
     _dependencies = widget.dependencies ?? AppDependencies.localDemo();
     _ownsSettings = widget.settingsController == null;
-    _settings = widget.settingsController ?? AppSettingsController();
+    _settings = widget.settingsController ?? AppSettingsController.fromSaved();
   }
 
   @override
@@ -48,17 +49,34 @@ class _EstudoBiblicoAppState extends State<EstudoBiblicoApp> {
     return ListenableBuilder(
       listenable: _settings,
       builder: (context, _) {
-        return MaterialApp(
-          title: 'Estudo Bíblico',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.build(_settings.themeChoice),
-          home: AppShell(
-            dependencies: _dependencies,
-            settings: _settings,
-            initialTab: widget.initialTab,
+        return AppSettingsScope(
+          controller: _settings,
+          child: MaterialApp(
+            title: 'Estudo Bíblico',
+            debugShowCheckedModeBanner: false,
+            scrollBehavior: const _AppScrollBehavior(),
+            theme: AppTheme.build(_settings.themeChoice),
+            home: AppShell(
+              dependencies: _dependencies,
+              settings: _settings,
+              initialTab: widget.initialTab,
+            ),
           ),
         );
       },
     );
   }
+}
+
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.unknown,
+  };
 }

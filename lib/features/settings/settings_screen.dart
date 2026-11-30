@@ -105,6 +105,7 @@ class SettingsScreen extends StatelessWidget {
                         runSpacing: 8,
                         children: AppThemeChoice.values.map((candidate) {
                           return ChoiceChip(
+                            key: Key('theme_choice_${candidate.name}'),
                             avatar: Icon(switch (candidate) {
                               AppThemeChoice.light => Icons.light_mode_outlined,
                               AppThemeChoice.sepia =>
@@ -115,6 +116,42 @@ class SettingsScreen extends StatelessWidget {
                             selected: settings.themeChoice == candidate,
                             onSelected: (_) {
                               settings.setThemeChoice(candidate);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                      const Divider(height: 24),
+                      Text(
+                        'Fundo do site',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'A cor sólida original do tema permanece salva caso '
+                        'queira voltar ao visual anterior.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: AppBackgroundStyle.values.map((style) {
+                          return ChoiceChip(
+                            key: Key('background_style_${style.name}'),
+                            avatar: Icon(switch (style) {
+                              AppBackgroundStyle.sacredImage =>
+                                Icons.church_outlined,
+                              AppBackgroundStyle.solidColor =>
+                                Icons.palette_outlined,
+                            }, size: 18),
+                            label: Text(style.label),
+                            selected: settings.backgroundStyle == style,
+                            onSelected: (_) {
+                              settings.setBackgroundStyle(style);
                             },
                           );
                         }).toList(),

@@ -23,23 +23,27 @@ class CelebrationCard extends StatelessWidget {
       if (day.weekdayCycle.isNotEmpty) day.weekdayCycle,
     ];
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Stack(
-            alignment: Alignment.bottomLeft,
-            children: [
-              Positioned.fill(
-                child: Image.asset(
-                  day.celebrationImageAsset ?? 'assets/liturgy/comum.jpg',
-                  key: const Key('today_celebration_image'),
-                  scale: 1,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.topCenter,
-                  excludeFromSemantics: true,
+    return RepaintBoundary(
+      child: Card(
+        key: const Key('today_celebration_card'),
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Stack(
+              alignment: Alignment.bottomLeft,
+              children: [
+                Positioned.fill(
+                  child: Image.asset(
+                    day.celebrationImageAsset ?? 'assets/liturgy/comum.jpg',
+                    key: const Key('today_celebration_image'),
+                    scale: 1,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    filterQuality: FilterQuality.medium,
+                    gaplessPlayback: true,
+                    excludeFromSemantics: true,
                   errorBuilder: (context, error, stackTrace) => ColoredBox(
                     color: Color.lerp(const Color(0xFF271E28), accent, 0.35)!,
                     child: const Align(
@@ -71,9 +75,9 @@ class CelebrationCard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 108, 20, 20),
+                padding: const EdgeInsets.fromLTRB(20, 68, 20, 18),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 102),
+                  constraints: const BoxConstraints(minHeight: 78),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.end,
@@ -123,23 +127,18 @@ class CelebrationCard extends StatelessWidget {
                       _CelebrationTag(label: day.celebrationRank),
                   ],
                 ),
-                if (day.saintOfTheDay.isNotEmpty || cycles.isNotEmpty) ...[
+                if (cycles.isNotEmpty) ...[
                   const Divider(height: 20),
-                  if (day.saintOfTheDay.isNotEmpty)
-                    Text(
-                      'Santo do dia: ${day.saintOfTheDay}',
-                      style: text.bodyMedium,
-                    ),
-                  if (cycles.isNotEmpty)
-                    Text(
-                      cycles.join(' • '),
-                      style: text.bodySmall?.copyWith(color: secondaryColor),
-                    ),
+                  Text(
+                    cycles.join(' • '),
+                    style: text.bodySmall?.copyWith(color: secondaryColor),
+                  ),
                 ],
               ],
             ),
           ),
         ],
+      ),
       ),
     );
   }

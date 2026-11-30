@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../shared/widgets/async_state_views.dart';
+import '../../shared/widgets/site_backdrop.dart';
+import '../../shared/widgets/site_footer.dart';
 import 'pope.dart';
 
 final _officialList = Uri.https(
@@ -73,6 +75,7 @@ class _PopesScreenState extends State<PopesScreen> {
 
         return CustomScrollView(
           key: const PageStorageKey('popes_catalog'),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
           slivers: [
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
@@ -187,15 +190,22 @@ class _PopesScreenState extends State<PopesScreen> {
                 horizontalPadding,
                 8,
                 horizontalPadding,
-                28,
+                16,
               ),
               sliver: SliverToBoxAdapter(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: _SourceLink(
-                    label: 'Lista oficial da Santa Sé',
-                    url: _officialList,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _SourceLink(
+                        label: 'Lista oficial da Santa Sé',
+                        url: _officialList,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const SiteFooter(),
+                  ],
                 ),
               ),
             ),
@@ -327,22 +337,28 @@ class _Portrait extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: ColoredBox(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        child: Image.asset(
-          pope.image,
-          width: width,
-          height: height,
-          fit: fit,
-          alignment: const Alignment(0, -0.35),
-          excludeFromSemantics: decorative,
-          semanticLabel: '${pope.imageType} de ${pope.name}',
-          errorBuilder: (_, _, _) => SizedBox(
+    final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0);
+    return RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          child: Image.asset(
+            pope.image,
             width: width,
             height: height,
-            child: const Icon(Icons.person_outline_rounded),
+            cacheWidth: (width * dpr).round(),
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+            fit: fit,
+            alignment: const Alignment(0, -0.35),
+            excludeFromSemantics: decorative,
+            semanticLabel: '${pope.imageType} de ${pope.name}',
+            errorBuilder: (_, _, _) => SizedBox(
+              width: width,
+              height: height,
+              child: const Icon(Icons.person_outline_rounded),
+            ),
           ),
         ),
       ),
@@ -391,7 +407,8 @@ class _PopeDetail extends StatelessWidget {
     );
     return Scaffold(
       appBar: AppBar(title: const Text('História dos papas')),
-      body: Center(
+      body: SiteBackdrop(
+        child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
           child: ListView(
@@ -445,9 +462,12 @@ class _PopeDetail extends StatelessWidget {
                     ),
                 ],
               ),
+              const SizedBox(height: 24),
+              const SiteFooter(),
             ],
           ),
         ),
+      ),
       ),
     );
   }

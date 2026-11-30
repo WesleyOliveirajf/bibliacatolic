@@ -588,7 +588,10 @@ class _CatechismReaderScreenState extends State<CatechismReaderScreen> {
                 );
               }
 
-              _scrollToHighlightIfNeeded();
+              if (entries.isNotEmpty &&
+                  _highlightNumber != entries.first.entryNumber) {
+                _scrollToHighlightIfNeeded();
+              }
 
               return LiturgicalPage(
                 children: [

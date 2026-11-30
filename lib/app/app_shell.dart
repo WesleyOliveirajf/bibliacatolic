@@ -4,12 +4,14 @@ import '../data/sources/local_repositories.dart';
 import '../features/bible/bible_screen.dart';
 import '../features/history/church_history_screen.dart';
 import '../features/library/library_screen.dart';
+import '../features/library/patristics_screen.dart';
 import '../features/popes/popes_screen.dart';
 import '../features/prayers/prayers_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/today/today_screen.dart';
 import '../shared/widgets/liturgical_style.dart';
+import '../shared/widgets/site_backdrop.dart';
 import 'app_settings.dart';
 
 class AppShell extends StatefulWidget {
@@ -68,26 +70,33 @@ class _AppShellState extends State<AppShell> {
       selectedIcon: Icons.account_balance_rounded,
     ),
     _NavSection(
+      label: 'Patrística',
+      icon: Icons.groups_outlined,
+      selectedIcon: Icons.groups_rounded,
+    ),
+    _NavSection(
       label: 'História',
       icon: Icons.history_edu_outlined,
       selectedIcon: Icons.history_edu_rounded,
     ),
   ];
   static const _popesIndex = 4;
+  static const _patristicsIndex = 5;
   late int _currentIndex;
-  late bool _visitedPopes;
+  late final Set<int> _visitedTabs;
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialTab.clamp(0, _sections.length - 1);
-    _visitedPopes = _currentIndex == _popesIndex;
+    _visitedTabs = {_currentIndex};
   }
 
   void _selectSection(int index) {
+    if (index == _currentIndex) return;
     setState(() {
       _currentIndex = index;
-      if (index == _popesIndex) _visitedPopes = true;
+      _visitedTabs.add(index);
     });
   }
 
@@ -115,57 +124,75 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      TodayScreen(
-        repository: widget.dependencies.liturgyRepository,
-        audioService: widget.dependencies.audioService,
-        settings: widget.settings,
-      ),
-      BibleScreen(
-        repository: widget.dependencies.bibleRepository,
-        audioService: widget.dependencies.audioService,
-        settings: widget.settings,
-      ),
-      LibraryScreen(
-        repository: widget.dependencies.libraryRepository,
-        audioService: widget.dependencies.audioService,
-        settings: widget.settings,
-      ),
-      PrayersScreen(repository: widget.dependencies.liturgyRepository),
-      if (_visitedPopes) const PopesScreen() else const SizedBox.shrink(),
-      const ChurchHistoryScreen(),
-    ];
+    Widget buildPage(int index) {
+      if (!_visitedTabs.contains(index)) {
+        return const SizedBox.shrink();
+      }
+      return switch (index) {
+        0 => TodayScreen(
+          repository: widget.dependencies.liturgyRepository,
+          audioService: widget.dependencies.audioService,
+          settings: widget.settings,
+        ),
+        1 => BibleScreen(
+          repository: widget.dependencies.bibleRepository,
+          audioService: widget.dependencies.audioService,
+          settings: widget.settings,
+        ),
+        2 => LibraryScreen(
+          repository: widget.dependencies.libraryRepository,
+          bibleRepository: widget.dependencies.bibleRepository,
+          audioService: widget.dependencies.audioService,
+          settings: widget.settings,
+        ),
+        3 => PrayersScreen(repository: widget.dependencies.liturgyRepository),
+        4 => const PopesScreen(),
+        5 => const PatristicsScreen(),
+        _ => const ChurchHistoryScreen(),
+      };
+    }
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            _SiteHeader(
-              sections: _sections,
-              selectedIndex: _currentIndex,
-              onSelect: _selectSection,
-              onSearch: _openSearch,
-              onSettings: _openSettings,
+            RepaintBoundary(
+              child: _SiteHeader(
+                sections: _sections,
+                selectedIndex: _currentIndex,
+                isDarkTheme: widget.settings.isDarkTheme,
+                onSelect: _selectSection,
+                onToggleTheme: widget.settings.toggleLightDark,
+                onSearch: _openSearch,
+                onSettings: _openSettings,
+              ),
             ),
             Expanded(
-              child: IndexedStack(
-                index: _currentIndex,
-                sizing: StackFit.expand,
-                children: [
-                  for (var index = 0; index < pages.length; index++)
-                    ExcludeFocus(
-                      excluding: index != _currentIndex,
-                      child: Center(
-                        child: SizedBox(
-                          width: index == 0 || index == _popesIndex
-                              ? 1200
-                              : 880,
-                          height: double.infinity,
-                          child: pages[index],
+              child: SiteBackdrop(
+                child: IndexedStack(
+                  index: _currentIndex,
+                  sizing: StackFit.expand,
+                  children: [
+                    for (var index = 0; index < _sections.length; index++)
+                      ExcludeFocus(
+                        excluding: index != _currentIndex,
+                        child: RepaintBoundary(
+                          child: Center(
+                            child: SizedBox(
+                              width:
+                                  index == 0 ||
+                                      index == _popesIndex ||
+                                      index == _patristicsIndex
+                                  ? 1240
+                                  : 1020,
+                              height: double.infinity,
+                              child: buildPage(index),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -179,14 +206,18 @@ class _SiteHeader extends StatelessWidget {
   const _SiteHeader({
     required this.sections,
     required this.selectedIndex,
+    required this.isDarkTheme,
     required this.onSelect,
+    required this.onToggleTheme,
     required this.onSearch,
     required this.onSettings,
   });
 
   final List<_NavSection> sections;
   final int selectedIndex;
+  final bool isDarkTheme;
   final ValueChanged<int> onSelect;
+  final VoidCallback onToggleTheme;
   final VoidCallback onSearch;
   final VoidCallback onSettings;
 
@@ -229,12 +260,14 @@ class _SiteHeader extends StatelessWidget {
           ),
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1220),
+              constraints: const BoxConstraints(maxWidth: 1240),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final textScale = MediaQuery.textScalerOf(context).scale(14);
                   final scaleFactor = (textScale / 14).clamp(1.0, 2.0);
                   final wide = constraints.maxWidth >= 900 * scaleFactor;
+                  final singleRowNav =
+                      constraints.maxWidth >= 1120 * scaleFactor;
                   final showTagline =
                       constraints.maxWidth >= 1060 * scaleFactor;
 
@@ -277,10 +310,10 @@ class _SiteHeader extends StatelessWidget {
                   );
 
                   final mobileNav = Padding(
-                    padding: const EdgeInsets.only(bottom: 7),
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
+                      spacing: 5,
+                      runSpacing: 5,
                       children: navTabs,
                     ),
                   );
@@ -292,6 +325,13 @@ class _SiteHeader extends StatelessWidget {
                         key: const Key('top_search_button'),
                         wide: wide,
                         onPressed: onSearch,
+                      ),
+                      SizedBox(width: wide ? 8 : 6),
+                      _ThemeToggleActionButton(
+                        key: const Key('top_theme_toggle_button'),
+                        wide: wide,
+                        isDark: isDarkTheme,
+                        onPressed: onToggleTheme,
                       ),
                       SizedBox(width: wide ? 8 : 6),
                       _SettingsActionButton(
@@ -319,7 +359,7 @@ class _SiteHeader extends StatelessWidget {
                                   child: brand,
                                 ),
                               ),
-                              if (wide) ...[
+                              if (singleRowNav) ...[
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Center(
@@ -330,12 +370,24 @@ class _SiteHeader extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                              ] else
+                              ] else if (wide)
+                                const Spacer()
+                              else
                                 const SizedBox(width: 8),
                               actions,
                             ],
                           ),
                         ),
+                        if (wide && !singleRowNav)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: desktopNav,
+                              ),
+                            ),
+                          ),
                         if (!wide) mobileNav,
                       ],
                     ),
@@ -480,8 +532,8 @@ class _NavPillButton extends StatelessWidget {
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
             padding: EdgeInsets.symmetric(
-              horizontal: compact ? 9 : 13,
-              vertical: compact ? 5 : 8,
+              horizontal: compact ? 8 : 11,
+              vertical: compact ? 4 : 8,
             ),
             decoration: BoxDecoration(
               color: selected
@@ -510,14 +562,14 @@ class _NavPillButton extends StatelessWidget {
               children: [
                 Icon(
                   selected ? section.selectedIcon : section.icon,
-                  size: compact ? 15 : 17,
+                  size: compact ? 14 : 17,
                   color: foreground,
                 ),
-                const SizedBox(width: 5),
+                SizedBox(width: compact ? 4 : 5),
                 Text(
                   section.label,
                   style: theme.textTheme.labelLarge?.copyWith(
-                    fontSize: compact ? 13 : null,
+                    fontSize: compact ? 12 : null,
                     color: foreground,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     letterSpacing: 0.1,
@@ -579,6 +631,67 @@ class _SearchActionButton extends StatelessWidget {
         side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.8)),
       ),
       icon: const Icon(Icons.search_rounded, size: 20),
+    );
+  }
+}
+
+class _ThemeToggleActionButton extends StatelessWidget {
+  const _ThemeToggleActionButton({
+    super.key,
+    required this.wide,
+    required this.isDark,
+    required this.onPressed,
+  });
+
+  final bool wide;
+  final bool isDark;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tooltip = isDark
+        ? 'Alternar para tema claro'
+        : 'Alternar para tema escuro';
+    final icon = isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined;
+    final label = isDark ? 'Claro' : 'Escuro';
+
+    if (wide) {
+      return Tooltip(
+        message: tooltip,
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: colors.onSurface,
+            backgroundColor: colors.surface,
+            side: BorderSide(color: colors.outlineVariant),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            minimumSize: const Size(0, 40),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+          icon: Icon(icon, size: 18, color: colors.tertiary),
+          label: Text(
+            label,
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: colors.surfaceContainerHigh.withValues(alpha: 0.75),
+        foregroundColor: colors.onSurface,
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.8)),
+      ),
+      icon: Icon(icon, size: 20),
     );
   }
 }

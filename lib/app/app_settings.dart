@@ -1,6 +1,7 @@
-import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/audio/audio_service.dart';
+import 'local_prefs.dart';
 
 enum AppThemeChoice {
   light('Claro'),
@@ -12,16 +13,51 @@ enum AppThemeChoice {
   final String label;
 }
 
+enum AppBackgroundStyle {
+  sacredImage('Imagem católica suave'),
+  solidColor('Cor sólida original');
+
+  const AppBackgroundStyle(this.label);
+
+  final String label;
+}
+
 /// Preferências locais de leitura, aparência e velocidade de áudio, compartilhadas
 /// entre as telas.
 class AppSettingsController extends ChangeNotifier {
   AppSettingsController({
     double initialFontSize = defaultFontSize,
     AppThemeChoice initialThemeChoice = AppThemeChoice.light,
+    AppBackgroundStyle initialBackgroundStyle = AppBackgroundStyle.sacredImage,
     double initialSpeechRate = AudioPlaybackState.defaultSpeechRate,
+    this.persist = false,
   }) : _fontSize = initialFontSize.clamp(minFontSize, maxFontSize),
        _themeChoice = initialThemeChoice,
+       _backgroundStyle = initialBackgroundStyle,
        _speechRate = initialSpeechRate.clamp(minSpeechRate, maxSpeechRate);
+
+  factory AppSettingsController.fromSaved() {
+    final savedTheme = readLocalPref(_themePrefKey);
+    final savedBg = readLocalPref(_backgroundPrefKey);
+    final themeChoice = AppThemeChoice.values.firstWhere(
+      (c) => c.name == savedTheme,
+      orElse: () => AppThemeChoice.light,
+    );
+    final backgroundStyle = AppBackgroundStyle.values.firstWhere(
+      (s) => s.name == savedBg,
+      orElse: () => AppBackgroundStyle.sacredImage,
+    );
+    return AppSettingsController(
+      initialThemeChoice: themeChoice,
+      initialBackgroundStyle: backgroundStyle,
+      persist: true,
+    );
+  }
+
+  static const _themePrefKey = 'estudo_biblico_theme_choice';
+  static const _backgroundPrefKey = 'estudo_biblico_background_style';
+
+  final bool persist;
 
   static const double minFontSize = 14.0;
   static const double maxFontSize = 28.0;
@@ -34,12 +70,15 @@ class AppSettingsController extends ChangeNotifier {
 
   double _fontSize;
   AppThemeChoice _themeChoice;
+  AppBackgroundStyle _backgroundStyle;
   double _speechRate;
   final Set<String> _favoriteCicSections = {};
   final Set<int> _favoriteCatechismEntries = {};
 
   double get fontSize => _fontSize;
   AppThemeChoice get themeChoice => _themeChoice;
+  bool get isDarkTheme => _themeChoice == AppThemeChoice.dark;
+  AppBackgroundStyle get backgroundStyle => _backgroundStyle;
   double get speechRate => _speechRate;
   Set<String> get favoriteCicSections => Set.unmodifiable(_favoriteCicSections);
   Set<int> get favoriteCatechismEntries =>
@@ -83,6 +122,22 @@ class AppSettingsController extends ChangeNotifier {
   void setThemeChoice(AppThemeChoice choice) {
     if (choice == _themeChoice) return;
     _themeChoice = choice;
+    if (persist) {
+      writeLocalPref(_themePrefKey, choice.name);
+    }
+    notifyListeners();
+  }
+
+  void toggleLightDark() {
+    setThemeChoice(isDarkTheme ? AppThemeChoice.light : AppThemeChoice.dark);
+  }
+
+  void setBackgroundStyle(AppBackgroundStyle style) {
+    if (style == _backgroundStyle) return;
+    _backgroundStyle = style;
+    if (persist) {
+      writeLocalPref(_backgroundPrefKey, style.name);
+    }
     notifyListeners();
   }
 
@@ -92,4 +147,18 @@ class AppSettingsController extends ChangeNotifier {
     _speechRate = clamped;
     notifyListeners();
   }
+}
+
+/// Disponibiliza o [AppSettingsController] para qualquer tela sem alterar
+/// construtores individuais.
+class AppSettingsScope extends InheritedNotifier<AppSettingsController> {
+  const AppSettingsScope({
+    super.key,
+    required AppSettingsController controller,
+    required super.child,
+  }) : super(notifier: controller);
+
+  static AppSettingsController? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<AppSettingsScope>()
+      ?.notifier;
 }

@@ -8,6 +8,7 @@ import '../../app/app_settings.dart';
 import '../../data/sources/search_text.dart';
 import '../../shared/widgets/async_state_views.dart';
 import '../../shared/widgets/liturgical_style.dart';
+import '../../shared/widgets/site_footer.dart';
 
 /// Seção oficial do Catecismo da Igreja Católica (CIC) no site do Vaticano.
 ///
@@ -789,6 +790,7 @@ class _OfficialVaticanScreenState extends State<OfficialVaticanScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: const SiteFooter(bottomBar: true),
       body: _buildBody(),
     );
   }

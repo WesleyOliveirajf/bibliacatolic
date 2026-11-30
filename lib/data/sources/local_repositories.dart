@@ -11,6 +11,7 @@ import '../repositories/search_repository.dart';
 import 'liturgical_calendar.dart';
 import 'local_demo_data_source.dart';
 import 'remote_liturgy_repository.dart';
+import 'saint_catalog.dart';
 import 'search_text.dart';
 
 class LocalLiturgyRepository implements LiturgyRepository {
@@ -21,10 +22,16 @@ class LocalLiturgyRepository implements LiturgyRepository {
   @override
   Future<LiturgicalDay?> fetchDay(DateTime date) async {
     final json = await _dataSource.loadTodayJson();
+    final celebration = celebrationForDate(date);
+    final saint = SaintCatalog.forDate(
+      date,
+      celebrationTitle: celebration['celebrationTitle'] ?? '',
+    );
     return LiturgicalDay.fromJson({
       ...json,
-      ...celebrationForDate(date),
-      'saintOfTheDay': '',
+      ...celebration,
+      'saintOfTheDay': saint.name,
+      'saint': saint.toJson(),
       'demoNotice':
           'As leituras e a reflexão usam textos de demonstração. O cartão '
           'acompanha o tempo litúrgico e as principais datas do calendário.',

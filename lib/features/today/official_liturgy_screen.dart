@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../shared/widgets/async_state_views.dart';
+import '../../shared/widgets/site_footer.dart';
 
 /// Abre [url] fora do app e retorna `false` quando não for possível.
 typedef ExternalLinkOpener = Future<bool> Function(Uri url);
@@ -132,6 +133,7 @@ class _OfficialLiturgyScreenState extends State<OfficialLiturgyScreen> {
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
+        bottomNavigationBar: const SiteFooter(bottomBar: true),
         body: SafeArea(
           top: false,
           child: switch (controller) {

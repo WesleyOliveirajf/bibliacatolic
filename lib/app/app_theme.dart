@@ -5,6 +5,12 @@ import 'app_settings.dart';
 class AppTheme {
   const AppTheme._();
 
+  /// Cores sólidas originais do fundo preservadas caso o usuário volte
+  /// ao estilo sem imagem nos Ajustes.
+  static const Color originalLightSurface = Color(0xFFF8F4EC);
+  static const Color originalSepiaSurface = Color(0xFFF3E8D5);
+  static const Color originalDarkSurface = Color(0xFF1B1518);
+
   static const _serifFamily = 'Merriweather';
   static const _serifFallback = ['packages/estudo_biblico/Merriweather'];
 
@@ -30,7 +36,7 @@ class AppTheme {
           tertiary: const Color(0xFF795426),
           tertiaryContainer: const Color(0xFFF1E2C8),
           onTertiaryContainer: const Color(0xFF503713),
-          surface: const Color(0xFFF8F4EC),
+          surface: originalLightSurface,
           surfaceContainerLow: const Color(0xFFFFFCF6),
           surfaceContainerHigh: const Color(0xFFF0E8DC),
           onSurface: const Color(0xFF30231E),
@@ -47,7 +53,7 @@ class AppTheme {
           tertiary: const Color(0xFF755021),
           tertiaryContainer: const Color(0xFFEED9AD),
           onTertiaryContainer: const Color(0xFF4A300E),
-          surface: const Color(0xFFF3E8D5),
+          surface: originalSepiaSurface,
           surfaceContainerLow: const Color(0xFFFCF3E3),
           surfaceContainerHigh: const Color(0xFFEDE0C8),
           onSurface: const Color(0xFF302119),
@@ -67,7 +73,7 @@ class AppTheme {
           tertiary: const Color(0xFFE8C48B),
           tertiaryContainer: const Color(0xFF41301D),
           onTertiaryContainer: const Color(0xFFFFE0AC),
-          surface: const Color(0xFF1B1518),
+          surface: originalDarkSurface,
           surfaceContainerLow: const Color(0xFF241C20),
           surfaceContainerHigh: const Color(0xFF32272B),
           onSurface: const Color(0xFFF5E8E2),
@@ -86,6 +92,16 @@ class AppTheme {
 
     return base.copyWith(
       scaffoldBackgroundColor: colors.surface,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _SmoothPageTransitionsBuilder(),
+          TargetPlatform.iOS: _SmoothPageTransitionsBuilder(),
+          TargetPlatform.linux: _SmoothPageTransitionsBuilder(),
+          TargetPlatform.macOS: _SmoothPageTransitionsBuilder(),
+          TargetPlatform.windows: _SmoothPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: _SmoothPageTransitionsBuilder(),
+        },
+      ),
       textTheme: text.copyWith(
         headlineLarge: text.headlineLarge?.copyWith(
           fontFamily: _serifFamily,
@@ -144,6 +160,37 @@ class AppTheme {
         border: inputBorder(colors.outlineVariant),
         enabledBorder: inputBorder(colors.outlineVariant),
         focusedBorder: inputBorder(colors.primary),
+      ),
+    );
+  }
+}
+
+/// Transição leve (fade + leve deslocamento vertical) que evita o custo de
+/// zoom em tela inteira do Material 3 em navegadores Web.
+class _SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SmoothPageTransitionsBuilder();
+
+  static final _slideTween = Tween<Offset>(
+    begin: const Offset(0, 0.025),
+    end: Offset.zero,
+  ).chain(CurveTween(curve: Curves.easeOutCubic));
+
+  static final _fadeTween = CurveTween(curve: Curves.easeOut);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (route.isFirst) return child;
+    return FadeTransition(
+      opacity: animation.drive(_fadeTween),
+      child: SlideTransition(
+        position: animation.drive(_slideTween),
+        child: child,
       ),
     );
   }

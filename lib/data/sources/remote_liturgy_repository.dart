@@ -6,6 +6,7 @@ import '../models/liturgy_models.dart';
 import '../repositories/liturgy_repository.dart';
 import 'liturgical_calendar.dart';
 import 'local_demo_data_source.dart';
+import 'saint_catalog.dart';
 
 /// Leituras do dia pela API Liturgia Diária (v2).
 ///
@@ -82,6 +83,15 @@ class RemoteLiturgyRepository implements LiturgyRepository {
     final title = _text(json['liturgia']);
     final color = _text(json['cor']);
     final colorHex = _colors[color.toLowerCase()];
+    final prayers = json['oracoes'];
+    final collectPrayer = prayers is Map<String, dynamic>
+        ? _text(prayers['coleta'])
+        : '';
+    final saint = SaintCatalog.forDate(
+      date,
+      celebrationTitle: title,
+      collectPrayer: collectPrayer,
+    );
 
     return LiturgicalDay.fromJson({
       ...celebrationForDate(date),
@@ -94,6 +104,8 @@ class RemoteLiturgyRepository implements LiturgyRepository {
         'liturgicalColorName': color,
         'liturgicalColorHex': colorHex,
       },
+      'saintOfTheDay': saint.name,
+      'saint': saint.toJson(),
       'isDemo': false,
       'sourceNotice':
           'API Liturgia Diária, um projeto independente, com textos do '

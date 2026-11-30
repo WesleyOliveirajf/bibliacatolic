@@ -14,11 +14,11 @@
     {
       "id": "agostinho",
       "title": "Santo Agostinho",
-      "subtitle": "Obras iniciais planejadas: Confissões, A Cidade de Deus e Sobre a Doutrina Cristã",
-      "statusLabel": "Aguardando verificação de tradução/licença",
-      "licenseRequirement": "A obra original é de domínio público, mas traduções modernas em português exigem licença ou verificação de domínio público.",
-      "plannedScope": "Navegação por obra, livro, capítulo e parágrafo, com referências cruzadas revisadas.",
-      "isContentAvailable": false
+      "subtitle": "Guia de estudos sobre 7 obras principais: Confissões, A Cidade de Deus, Sobre a Doutrina Cristã, Sobre a Trindade, Enchiridion, Sobre a Graça e o Livre-Arbítrio e Tratados sobre São João e os Salmos",
+      "statusLabel": "Guia de estudos disponível · 7 obras principais",
+      "licenseRequirement": "A obra original em latim é de domínio público; o guia reúne sínteses autorais e trechos clássicos traduzidos diretamente do latim.",
+      "plannedScope": "Estudo estruturado por obra, temas centrais, referências bíblicas e leitura em voz alta.",
+      "isContentAvailable": true
     },
     {
       "id": "padres",

@@ -181,4 +181,66 @@ void main() {
     expect(find.text('Não foi possível carregar a tela Hoje'), findsOneWidget);
     expect(find.text('Tentar novamente'), findsOneWidget);
   });
+
+  testWidgets(
+    'Fundo católico suave é exibido e permite voltar à cor sólida original',
+    (tester) async {
+      await tester.pumpWidget(const EstudoBiblicoApp());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('site_backdrop_image')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('top_settings_button')));
+      await tester.pumpAndSettle();
+
+      final settingsScrollable = find.byType(Scrollable).last;
+      final solidChip = find.byKey(const Key('background_style_solidColor'));
+      await tester.scrollUntilVisible(
+        solidChip,
+        120,
+        scrollable: settingsScrollable,
+      );
+      await tester.ensureVisible(solidChip);
+      await tester.pumpAndSettle();
+      await tester.tap(solidChip);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('site_backdrop_image')), findsNothing);
+
+      final imageChip = find.byKey(const Key('background_style_sacredImage'));
+      await tester.ensureVisible(imageChip);
+      await tester.pumpAndSettle();
+      await tester.tap(imageChip);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('site_backdrop_image')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Botão no topo e Ajustes alternam entre tema claro e escuro',
+    (tester) async {
+      await tester.pumpWidget(const EstudoBiblicoApp());
+      await tester.pumpAndSettle();
+
+      MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(app().theme?.brightness, Brightness.light);
+
+      await tester.tap(find.byKey(const Key('top_theme_toggle_button')));
+      await tester.pumpAndSettle();
+      expect(app().theme?.brightness, Brightness.dark);
+
+      await tester.tap(find.byKey(const Key('top_theme_toggle_button')));
+      await tester.pumpAndSettle();
+      expect(app().theme?.brightness, Brightness.light);
+
+      await tester.tap(find.byKey(const Key('top_settings_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('theme_choice_dark')));
+      await tester.pumpAndSettle();
+      expect(app().theme?.brightness, Brightness.dark);
+
+      await tester.tap(find.byKey(const Key('theme_choice_light')));
+      await tester.pumpAndSettle();
+      expect(app().theme?.brightness, Brightness.light);
+    },
+  );
 }

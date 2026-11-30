@@ -34,7 +34,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final celebration = find.byKey(const Key('today_section_celebration'));
-    final official = find.byKey(const Key('today_official_liturgy_button'));
+    final rosary = find.byKey(const Key('today_rosary_button'));
     final navigation = find.text('Bíblia');
     final pageTitle = find.text('Liturgia de hoje');
 
@@ -43,7 +43,7 @@ void main() {
       lessThan(tester.getTopLeft(pageTitle).dy),
     );
     expect(
-      tester.getTopLeft(official).dx,
+      tester.getTopLeft(rosary).dx,
       greaterThan(tester.getTopRight(celebration).dx),
     );
 
@@ -55,7 +55,7 @@ void main() {
       lessThan(tester.getTopLeft(pageTitle).dy),
     );
     expect(
-      tester.getTopLeft(official).dy,
+      tester.getTopLeft(rosary).dy,
       greaterThan(tester.getBottomLeft(celebration).dy),
     );
     expect(find.byType(NavigationBar), findsNothing);

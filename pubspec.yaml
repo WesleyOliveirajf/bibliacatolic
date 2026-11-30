@@ -68,6 +68,8 @@ flutter:
   assets:
     - assets/demo/
     - assets/liturgy/
+    - assets/santos/
+    - assets/patristica/
     - assets/papas/
     - assets/papas/retratos/
     - assets/fonts/Merriweather-OFL.txt

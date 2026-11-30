@@ -8,13 +8,20 @@ import '../../data/audio/audio_service.dart';
 import '../../data/models/content_state.dart';
 import '../../data/models/liturgy_models.dart';
 import '../../data/repositories/liturgy_repository.dart';
+import '../../data/sources/saint_catalog.dart';
 import '../../shared/widgets/async_state_views.dart';
 import '../../shared/widgets/demo_banner.dart';
 import '../../shared/widgets/liturgical_style.dart';
+import '../../shared/widgets/site_footer.dart';
+import '../prayers/rosary_catalog.dart';
+import '../prayers/rosary_screen.dart';
 import 'celebration_card.dart';
 import 'official_liturgy_card.dart';
 import 'reading_detail_screen.dart';
 import 'reflection_detail_screen.dart';
+import 'rosary_card.dart';
+import 'saint_detail_screen.dart';
+import 'saint_of_the_day_card.dart';
 
 /// Tela "Hoje" organizada na ordem exigida pelo SDD (seção 18):
 /// Celebração → Leituras → Reflexão diária.
@@ -149,6 +156,30 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
+  void _openSaint(DailySaint saint) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SaintDetailScreen(
+          saint: saint,
+          audioService: widget.audioService,
+          settings: widget.settings,
+        ),
+      ),
+    );
+  }
+
+  void _openRosary(DailyRosary rosary) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RosaryScreen(
+          rosary: rosary,
+          audioService: widget.audioService,
+          settings: widget.settings,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return switch (_state) {
@@ -180,6 +211,28 @@ class _TodayScreenState extends State<TodayScreen> {
 
   Widget _buildContent(BuildContext context, LiturgicalDay day) {
     final heading = _pageHeading(context);
+    final date = _loadedDate ?? DateTime.tryParse(day.isoDate) ?? DateTime.now();
+    final rosary = RosaryCatalog.forDate(
+      date,
+      liturgicalSeason: day.liturgicalSeason,
+    );
+    final rosaryCard = DailyRosaryCard(
+      rosary: rosary,
+      onTap: () => _openRosary(rosary),
+    );
+    final rosarySection = [
+      const LiturgicalHeading(
+        'Santo Terço',
+        key: Key('today_section_rosary'),
+      ),
+      const SizedBox(height: 12),
+      rosaryCard,
+    ];
+    final saint = SaintCatalog.forLiturgicalDay(day, _loadedDate);
+    final saintCard = SaintOfTheDayCard(
+      saint: saint,
+      onTap: () => _openSaint(saint),
+    );
     final celebration = [
       const LiturgicalHeading(
         'Celebração',
@@ -220,10 +273,11 @@ class _TodayScreenState extends State<TodayScreen> {
           onRefresh: _load,
           child: ListView(
             key: const PageStorageKey('today_page'),
+            scrollCacheExtent: const ScrollCacheExtent.pixels(500),
             physics: const AlwaysScrollableScrollPhysics(),
             padding: wide
-                ? const EdgeInsets.fromLTRB(24, 30, 24, 40)
-                : const EdgeInsets.fromLTRB(16, 20, 16, 28),
+                ? const EdgeInsets.fromLTRB(24, 30, 24, 32)
+                : const EdgeInsets.fromLTRB(16, 20, 16, 24),
             children: [
               heading,
               const SizedBox(height: 24),
@@ -232,7 +286,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      flex: 2,
+                      flex: 13,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -242,12 +296,15 @@ class _TodayScreenState extends State<TodayScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 28),
+                    const SizedBox(width: 24),
                     Expanded(
+                      flex: 10,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const OfficialLiturgyCard(),
+                          ...rosarySection,
+                          const SizedBox(height: 12),
+                          saintCard,
                           const SizedBox(height: 24),
                           ...reflection,
                         ],
@@ -258,12 +315,16 @@ class _TodayScreenState extends State<TodayScreen> {
               else ...[
                 ...celebration,
                 const SizedBox(height: 12),
-                const OfficialLiturgyCard(),
+                ...rosarySection,
+                const SizedBox(height: 12),
+                saintCard,
                 const SizedBox(height: 24),
                 ...readings,
                 const SizedBox(height: 14),
                 ...reflection,
               ],
+              const SizedBox(height: 32),
+              const SiteFooter(),
             ],
           ),
         );

@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'site_backdrop.dart';
+import 'site_footer.dart';
+
 class LiturgicalPage extends StatelessWidget {
   const LiturgicalPage({super.key, required this.children});
 
@@ -7,12 +10,19 @@ class LiturgicalPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: children,
+    return SiteBackdrop(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 840),
+          child: ListView(
+            scrollCacheExtent: const ScrollCacheExtent.pixels(500),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+            children: [
+              ...children,
+              const SizedBox(height: 28),
+              const SiteFooter(),
+            ],
+          ),
         ),
       ),
     );

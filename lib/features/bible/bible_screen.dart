@@ -8,6 +8,7 @@ import '../../data/repositories/bible_repository.dart';
 import '../../shared/widgets/async_state_views.dart';
 import '../../shared/widgets/demo_banner.dart';
 import '../../shared/widgets/liturgical_style.dart';
+import '../../shared/widgets/site_footer.dart';
 import 'bible_chapters_screen.dart';
 import 'bible_passage_picker.dart';
 import 'bible_reader_screen.dart';
@@ -410,6 +411,8 @@ class _BibleCatalogView extends StatelessWidget {
               ),
             ),
           ),
+        const SizedBox(height: 24),
+        const SiteFooter(),
       ],
     );
   }
