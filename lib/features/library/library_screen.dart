@@ -15,6 +15,8 @@ import 'augustine_studies_screen.dart';
 import 'catechism_screen.dart';
 import 'cic_guide_screen.dart';
 import 'patristics_screen.dart';
+import 'study_center_catalog.dart';
+import 'study_center_screens.dart';
 
 /// Tela Biblioteca: exibe catecismos abertos carregados do Supabase (como o
 /// Catecismo Maior de São Pio X), referências oficiais e coleções planejadas.
@@ -129,6 +131,49 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  void _openStudyTrack(StudyTrack track) {
+    final settings = widget.settings ?? AppSettingsScope.maybeOf(context);
+    if (settings == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StudyTrackScreen(
+          track: track,
+          settings: settings,
+          bibleRepository: widget.bibleRepository,
+          audioService: widget.audioService,
+        ),
+      ),
+    );
+  }
+
+  void _openStudyGlossary() {
+    final settings = widget.settings ?? AppSettingsScope.maybeOf(context);
+    if (settings == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StudyGlossaryScreen(
+          settings: settings,
+          bibleRepository: widget.bibleRepository,
+          audioService: widget.audioService,
+        ),
+      ),
+    );
+  }
+
+  void _openStudyFaq() {
+    final settings = widget.settings ?? AppSettingsScope.maybeOf(context);
+    if (settings == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StudyFaqScreen(
+          settings: settings,
+          bibleRepository: widget.bibleRepository,
+          audioService: widget.audioService,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return switch (_state) {
@@ -146,6 +191,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
       ContentData(:final data) => _LibraryContent(
         catalog: data,
+        settings: widget.settings ?? AppSettingsScope.maybeOf(context),
+        onOpenStudyTrack: _openStudyTrack,
+        onOpenStudyGlossary: _openStudyGlossary,
+        onOpenStudyFaq: _openStudyFaq,
         onOpenCatechism: _openCatechism,
         onOpenCicGuide: _openCicGuide,
         onOpenPatristics: _openPatristics,
@@ -158,6 +207,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
 class _LibraryContent extends StatelessWidget {
   const _LibraryContent({
     required this.catalog,
+    required this.settings,
+    required this.onOpenStudyTrack,
+    required this.onOpenStudyGlossary,
+    required this.onOpenStudyFaq,
     required this.onOpenCatechism,
     required this.onOpenCicGuide,
     required this.onOpenPatristics,
@@ -165,6 +218,10 @@ class _LibraryContent extends StatelessWidget {
   });
 
   final LibraryCatalog catalog;
+  final AppSettingsController? settings;
+  final ValueChanged<StudyTrack> onOpenStudyTrack;
+  final VoidCallback onOpenStudyGlossary;
+  final VoidCallback onOpenStudyFaq;
   final void Function(CatechismEdition edition) onOpenCatechism;
   final VoidCallback onOpenCicGuide;
   final VoidCallback onOpenPatristics;
@@ -181,53 +238,72 @@ class _LibraryContent extends StatelessWidget {
         .where((item) => !item.textAvailable)
         .toList();
 
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      children: [
-        if (catalog.isDemo) ...[
-          DemoBanner(
-            title: 'Biblioteca informativa (sem textos protegidos)',
-            message: catalog.demoNotice,
-          ),
-          const SizedBox(height: 16),
-        ],
-        if (availableCatechisms.isNotEmpty) ...[
-          const LiturgicalHeading('Catecismos disponíveis'),
-          const SizedBox(height: 4),
-          Text(
-            'Textos em domínio público carregados do Supabase, com navegação '
-            'por partes e capítulos, busca e leitura em voz alta.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (settings != null) ...[
+            _StudyCenterCompactBanner(
+              settings: settings!,
+              onOpenFirstTrack: () =>
+                  onOpenStudyTrack(StudyCenterCatalog.tracks.first),
+              onOpenGlossary: onOpenStudyGlossary,
+              onOpenFaq: onOpenStudyFaq,
             ),
-          ),
-          const SizedBox(height: 12),
-          for (final edition in availableCatechisms)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: _AvailableCatechismCard(
-                edition: edition,
-                onOpen: () => onOpenCatechism(edition),
+            const SizedBox(height: 16),
+          ],
+          if (catalog.isDemo) ...[
+            DemoBanner(
+              title: 'Biblioteca informativa (sem textos protegidos)',
+              message: catalog.demoNotice,
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (availableCatechisms.isNotEmpty) ...[
+            const LiturgicalHeading('Catecismos disponíveis'),
+            const SizedBox(height: 4),
+            Text(
+              'Textos em domínio público carregados do Supabase, com navegação '
+              'por partes e capítulos, busca e leitura em voz alta.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
-          const SizedBox(height: 10),
-        ],
-        if (referenceCatechisms.isNotEmpty) ...[
-          const LiturgicalHeading('Catecismo da Igreja Católica'),
-          const SizedBox(height: 10),
-          for (final edition in referenceCatechisms)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _ReferenceCatechismCard(
-                edition: edition,
-                onOpenCicGuide: edition.id == 'catecismo-igreja-catolica'
-                    ? onOpenCicGuide
-                    : null,
+            const SizedBox(height: 12),
+            for (final edition in availableCatechisms)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: _AvailableCatechismCard(
+                  edition: edition,
+                  onOpen: () => onOpenCatechism(edition),
+                ),
               ),
+            const SizedBox(height: 10),
+          ],
+          if (referenceCatechisms.isNotEmpty) ...[
+            const LiturgicalHeading('Catecismo da Igreja Católica'),
+            const SizedBox(height: 10),
+            for (final edition in referenceCatechisms)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _ReferenceCatechismCard(
+                  edition: edition,
+                  onOpenCicGuide: edition.id == 'catecismo-igreja-catolica'
+                      ? onOpenCicGuide
+                      : null,
+                ),
+              ),
+            const SizedBox(height: 10),
+          ],
+          if (settings != null) ...[
+            _StudyTracksSection(
+              settings: settings!,
+              onOpenTrack: onOpenStudyTrack,
             ),
-          const SizedBox(height: 10),
-        ],
-        if (catalog.collections.isNotEmpty) ...[
+            const SizedBox(height: 20),
+          ],
+          if (catalog.collections.isNotEmpty) ...[
           const LiturgicalHeading('Acervo planejado'),
           const SizedBox(height: 4),
           Text(
@@ -315,9 +391,10 @@ class _LibraryContent extends StatelessWidget {
         const LiturgicalHeading('Patrística e Patriarcas'),
         const SizedBox(height: 10),
         _PatristicsEntryCard(onOpen: onOpenPatristics),
-        const SizedBox(height: 24),
-        const SiteFooter(),
-      ],
+          const SizedBox(height: 24),
+          const SiteFooter(),
+        ],
+      ),
     );
   }
 }
@@ -623,6 +700,302 @@ class _InfoRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _StudyCenterCompactBanner extends StatelessWidget {
+  const _StudyCenterCompactBanner({
+    required this.settings,
+    required this.onOpenFirstTrack,
+    required this.onOpenGlossary,
+    required this.onOpenFaq,
+  });
+
+  final AppSettingsController settings;
+  final VoidCallback onOpenFirstTrack;
+  final VoidCallback onOpenGlossary;
+  final VoidCallback onOpenFaq;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final allIds = StudyCenterCatalog.allLessonIds;
+
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final completedTotal = settings.completedLessonsCount(allIds);
+        final totalLessons = allIds.length;
+
+        return Card(
+          key: const Key('study_center_hero_card'),
+          color: scheme.primaryContainer.withValues(alpha: 0.45),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.school_outlined,
+                      size: 18,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Centro de Estudo Bíblico e Católico',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '$completedTotal/$totalLessons lições',
+                      key: const Key('study_center_overall_progress'),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    FilledButton.icon(
+                      key: const Key('study_hero_start_button'),
+                      onPressed: onOpenFirstTrack,
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                      label: const Text('Trilhas guiadas (3)'),
+                    ),
+                    FilledButton.tonalIcon(
+                      key: const Key('study_open_glossary_button'),
+                      onPressed: onOpenGlossary,
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: const Icon(Icons.menu_book_outlined, size: 16),
+                      label: Text(
+                        'Dicionário (${StudyCenterCatalog.glossary.length})',
+                      ),
+                    ),
+                    FilledButton.tonalIcon(
+                      key: const Key('study_open_faq_button'),
+                      onPressed: onOpenFaq,
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: const Icon(Icons.quiz_outlined, size: 16),
+                      label: Text(
+                        'Perguntas da Fé (${StudyCenterCatalog.faqs.length})',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StudyTracksSection extends StatelessWidget {
+  const _StudyTracksSection({
+    required this.settings,
+    required this.onOpenTrack,
+  });
+
+  final AppSettingsController settings;
+  final ValueChanged<StudyTrack> onOpenTrack;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const LiturgicalHeading('Trilhas de Estudo Guiadas'),
+            const SizedBox(height: 4),
+            Text(
+              'Escolha uma trilha passo a passo com passagens bíblicas '
+              'clicáveis, áudio, mini-revisão e progresso salvo.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 820;
+                if (!wide) {
+                  return Column(
+                    children: [
+                      for (final track in StudyCenterCatalog.tracks) ...[
+                        _StudyTrackCard(
+                          track: track,
+                          completed: settings.completedLessonsCount(
+                            track.lessonIds,
+                          ),
+                          expandHeight: false,
+                          onOpen: () => onOpenTrack(track),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                    ],
+                  );
+                }
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (
+                        var i = 0;
+                        i < StudyCenterCatalog.tracks.length;
+                        i++
+                      ) ...[
+                        if (i > 0) const SizedBox(width: 12),
+                        Expanded(
+                          child: _StudyTrackCard(
+                            track: StudyCenterCatalog.tracks[i],
+                            completed: settings.completedLessonsCount(
+                              StudyCenterCatalog.tracks[i].lessonIds,
+                            ),
+                            expandHeight: true,
+                            onOpen: () =>
+                                onOpenTrack(StudyCenterCatalog.tracks[i]),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _StudyTrackCard extends StatelessWidget {
+  const _StudyTrackCard({
+    required this.track,
+    required this.completed,
+    required this.expandHeight,
+    required this.onOpen,
+  });
+
+  final StudyTrack track;
+  final int completed;
+  final bool expandHeight;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final total = track.lessons.length;
+    final progress = total == 0 ? 0.0 : completed / total;
+
+    return Card(
+      key: Key('study_track_card_${track.id}'),
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: expandHeight ? MainAxisSize.max : MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(
+                      track.level.label,
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  ),
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(
+                      '$total lições • ~${track.estimatedMinutes} min',
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                track.title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                track.subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
+              ),
+              if (expandHeight) const Spacer(),
+              const SizedBox(height: 12),
+              Text(
+                '$completed de $total concluídas',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 5),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(value: progress, minHeight: 5),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: Key('study_track_open_${track.id}'),
+                onPressed: onOpen,
+                icon: Icon(
+                  completed == 0
+                      ? Icons.play_arrow_rounded
+                      : Icons.auto_stories_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  completed == 0
+                      ? 'Começar trilha'
+                      : completed == total
+                      ? 'Revisar trilha'
+                      : 'Continuar',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

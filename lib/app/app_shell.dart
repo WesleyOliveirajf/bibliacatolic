@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../data/audio/ambient_audio_service.dart';
 import '../data/sources/local_repositories.dart';
 import '../features/bible/bible_screen.dart';
 import '../features/history/church_history_screen.dart';
@@ -10,20 +13,24 @@ import '../features/prayers/prayers_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/today/today_screen.dart';
+import '../shared/widgets/ambient_sound_controls.dart';
 import '../shared/widgets/liturgical_style.dart';
 import '../shared/widgets/site_backdrop.dart';
 import 'app_settings.dart';
+import 'app_theme.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
     required this.dependencies,
     required this.settings,
+    this.ambientAudio,
     this.initialTab = 0,
   });
 
   final AppDependencies dependencies;
   final AppSettingsController settings;
+  final AmbientAudioController? ambientAudio;
   final int initialTab;
 
   @override
@@ -117,9 +124,18 @@ class _AppShellState extends State<AppShell> {
   void _openSettings() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(settings: widget.settings),
+        builder: (_) => SettingsScreen(
+          settings: widget.settings,
+          ambientAudio: widget.ambientAudio,
+        ),
       ),
     );
+  }
+
+  void _openAmbientSound() {
+    final controller = widget.ambientAudio;
+    if (controller == null) return;
+    showAmbientSoundSheet(context, controller);
   }
 
   @override
@@ -160,9 +176,12 @@ class _AppShellState extends State<AppShell> {
               child: _SiteHeader(
                 sections: _sections,
                 selectedIndex: _currentIndex,
-                isDarkTheme: widget.settings.isDarkTheme,
+                themeChoice: widget.settings.themeChoice,
+                ambientAudio: widget.ambientAudio,
                 onSelect: _selectSection,
                 onToggleTheme: widget.settings.toggleLightDark,
+                onSelectTheme: widget.settings.setThemeChoice,
+                onAmbientSound: _openAmbientSound,
                 onSearch: _openSearch,
                 onSettings: _openSettings,
               ),
@@ -206,18 +225,24 @@ class _SiteHeader extends StatelessWidget {
   const _SiteHeader({
     required this.sections,
     required this.selectedIndex,
-    required this.isDarkTheme,
+    required this.themeChoice,
+    required this.ambientAudio,
     required this.onSelect,
     required this.onToggleTheme,
+    required this.onSelectTheme,
+    required this.onAmbientSound,
     required this.onSearch,
     required this.onSettings,
   });
 
   final List<_NavSection> sections;
   final int selectedIndex;
-  final bool isDarkTheme;
+  final AppThemeChoice themeChoice;
+  final AmbientAudioController? ambientAudio;
   final ValueChanged<int> onSelect;
   final VoidCallback onToggleTheme;
+  final ValueChanged<AppThemeChoice> onSelectTheme;
+  final VoidCallback onAmbientSound;
   final VoidCallback onSearch;
   final VoidCallback onSettings;
 
@@ -326,12 +351,22 @@ class _SiteHeader extends StatelessWidget {
                         wide: wide,
                         onPressed: onSearch,
                       ),
+                      if (ambientAudio != null) ...[
+                        SizedBox(width: wide ? 8 : 6),
+                        AmbientSoundHeaderButton(
+                          key: const Key('top_ambient_sound_button'),
+                          controller: ambientAudio!,
+                          wide: wide,
+                          onPressed: onAmbientSound,
+                        ),
+                      ],
                       SizedBox(width: wide ? 8 : 6),
                       _ThemeToggleActionButton(
                         key: const Key('top_theme_toggle_button'),
                         wide: wide,
-                        isDark: isDarkTheme,
+                        themeChoice: themeChoice,
                         onPressed: onToggleTheme,
+                        onSelectTheme: onSelectTheme,
                       ),
                       SizedBox(width: wide ? 8 : 6),
                       _SettingsActionButton(
@@ -635,63 +670,307 @@ class _SearchActionButton extends StatelessWidget {
   }
 }
 
-class _ThemeToggleActionButton extends StatelessWidget {
+class _ThemeToggleActionButton extends StatefulWidget {
   const _ThemeToggleActionButton({
     super.key,
     required this.wide,
-    required this.isDark,
+    required this.themeChoice,
     required this.onPressed,
+    required this.onSelectTheme,
   });
 
   final bool wide;
-  final bool isDark;
+  final AppThemeChoice themeChoice;
   final VoidCallback onPressed;
+  final ValueChanged<AppThemeChoice> onSelectTheme;
+
+  @override
+  State<_ThemeToggleActionButton> createState() =>
+      _ThemeToggleActionButtonState();
+}
+
+class _ThemeToggleActionButtonState extends State<_ThemeToggleActionButton> {
+  final _layerLink = LayerLink();
+  final _overlayController = OverlayPortalController();
+  Timer? _closeTimer;
+  bool _hoveringButton = false;
+  bool _hoveringMenu = false;
+
+  @override
+  void dispose() {
+    _closeTimer?.cancel();
+    super.dispose();
+  }
+
+  void _showMenu() {
+    _closeTimer?.cancel();
+    if (!_overlayController.isShowing) {
+      _overlayController.show();
+    }
+  }
+
+  void _hideMenuNow() {
+    _closeTimer?.cancel();
+    if (_overlayController.isShowing) {
+      _overlayController.hide();
+    }
+  }
+
+  void _scheduleClose() {
+    _closeTimer?.cancel();
+    _closeTimer = Timer(const Duration(milliseconds: 160), () {
+      if (!mounted || _hoveringButton || _hoveringMenu) return;
+      if (_overlayController.isShowing) {
+        _overlayController.hide();
+      }
+    });
+  }
+
+  IconData _iconFor(AppThemeChoice choice) => switch (choice) {
+    AppThemeChoice.light => Icons.light_mode_outlined,
+    AppThemeChoice.sepia => Icons.auto_stories_outlined,
+    AppThemeChoice.dark => Icons.dark_mode_outlined,
+  };
+
+  Color _swatchFor(AppThemeChoice choice) => switch (choice) {
+    AppThemeChoice.light => AppTheme.originalLightSurface,
+    AppThemeChoice.sepia => AppTheme.originalSepiaSurface,
+    AppThemeChoice.dark => AppTheme.originalDarkSurface,
+  };
+
+  Color _swatchBorderFor(AppThemeChoice choice) => switch (choice) {
+    AppThemeChoice.light => const Color(0xFFD5C6B3),
+    AppThemeChoice.sepia => const Color(0xFFC5A87D),
+    AppThemeChoice.dark => const Color(0xFF6B555B),
+  };
+
+  Widget _buildHoverMenu(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return CompositedTransformFollower(
+      link: _layerLink,
+      showWhenUnlinked: false,
+      targetAnchor: Alignment.bottomRight,
+      followerAnchor: Alignment.topRight,
+      child: Align(
+        alignment: Alignment.topRight,
+        child: MouseRegion(
+          onEnter: (_) {
+            _hoveringMenu = true;
+            _closeTimer?.cancel();
+          },
+          onExit: (_) {
+            _hoveringMenu = false;
+            _scheduleClose();
+          },
+          child: Padding(
+            // Ponte invisível de 6px entre o botão e o cartão para o mouse não
+            // fechar o menu ao descer.
+            padding: const EdgeInsets.only(top: 6),
+            child: Material(
+              key: const Key('top_theme_hover_menu'),
+              color: colors.surfaceContainerLow,
+              elevation: 6,
+              shadowColor: colors.shadow.withValues(alpha: 0.22),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: colors.outlineVariant),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                width: 176,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+                        child: Text(
+                          'Cor do tema',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                      for (final choice in AppThemeChoice.values)
+                        _ThemeMenuOption(
+                          key: Key('top_theme_option_${choice.name}'),
+                          label: choice.label,
+                          icon: _iconFor(choice),
+                          swatchColor: _swatchFor(choice),
+                          swatchBorderColor: _swatchBorderFor(choice),
+                          selected: widget.themeChoice == choice,
+                          onTap: () {
+                            widget.onSelectTheme(choice);
+                            _hideMenuNow();
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final tooltip = isDark
-        ? 'Alternar para tema claro'
-        : 'Alternar para tema escuro';
-    final icon = isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined;
-    final label = isDark ? 'Claro' : 'Escuro';
+    final icon = _iconFor(widget.themeChoice);
+    final label = widget.themeChoice.label;
+    final tooltip = 'Tema: $label (passe o mouse para ver Claro, Sépia e Escuro)';
 
-    if (wide) {
-      return Tooltip(
-        message: tooltip,
-        child: OutlinedButton.icon(
-          onPressed: onPressed,
-          style: OutlinedButton.styleFrom(
+    final Widget trigger;
+    if (widget.wide) {
+      trigger = OutlinedButton(
+        onPressed: widget.onPressed,
+        onLongPress: _showMenu,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: colors.onSurface,
+          backgroundColor: colors.surface,
+          side: BorderSide(color: colors.outlineVariant),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          minimumSize: const Size(0, 40),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: colors.tertiary),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: colors.onSurfaceVariant,
+            ),
+          ],
+        ),
+      );
+    } else {
+      trigger = GestureDetector(
+        onLongPress: _showMenu,
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: widget.onPressed,
+          style: IconButton.styleFrom(
+            backgroundColor: colors.surfaceContainerHigh.withValues(alpha: 0.75),
             foregroundColor: colors.onSurface,
-            backgroundColor: colors.surface,
-            side: BorderSide(color: colors.outlineVariant),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            minimumSize: const Size(0, 40),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(999),
-            ),
+            side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.8)),
           ),
-          icon: Icon(icon, size: 18, color: colors.tertiary),
-          label: Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          icon: Icon(icon, size: 20),
         ),
       );
     }
 
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        backgroundColor: colors.surfaceContainerHigh.withValues(alpha: 0.75),
-        foregroundColor: colors.onSurface,
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.8)),
+    return OverlayPortal(
+      controller: _overlayController,
+      overlayChildBuilder: _buildHoverMenu,
+      child: CompositedTransformTarget(
+        link: _layerLink,
+        child: MouseRegion(
+          onEnter: (_) {
+            _hoveringButton = true;
+            _showMenu();
+          },
+          onExit: (_) {
+            _hoveringButton = false;
+            _scheduleClose();
+          },
+          child: trigger,
+        ),
       ),
-      icon: Icon(icon, size: 20),
+    );
+  }
+}
+
+class _ThemeMenuOption extends StatelessWidget {
+  const _ThemeMenuOption({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.swatchColor,
+    required this.swatchBorderColor,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color swatchColor;
+  final Color swatchBorderColor;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Material(
+      color: selected ? colors.primaryContainer : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            children: [
+              Container(
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  color: swatchColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: swatchBorderColor, width: 1.5),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? colors.primary : colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected
+                        ? colors.onPrimaryContainer
+                        : colors.onSurface,
+                  ),
+                ),
+              ),
+              if (selected)
+                Icon(
+                  Icons.check_rounded,
+                  size: 16,
+                  color: colors.primary,
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

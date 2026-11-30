@@ -1,4 +1,6 @@
 import 'package:estudo_biblico/app/app.dart';
+import 'package:estudo_biblico/app/app_theme.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:estudo_biblico/data/audio/device_tts_audio_service.dart';
 import 'package:estudo_biblico/data/models/bible_models.dart';
 import 'package:estudo_biblico/data/models/library_models.dart';
@@ -241,6 +243,40 @@ void main() {
       await tester.tap(find.byKey(const Key('theme_choice_light')));
       await tester.pumpAndSettle();
       expect(app().theme?.brightness, Brightness.light);
+    },
+  );
+
+  testWidgets(
+    'Passar o mouse sobre o botão de tema exibe Claro, Sépia e Escuro',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(const EstudoBiblicoApp());
+      await tester.pumpAndSettle();
+
+      final themeButton = find.byKey(const Key('top_theme_toggle_button'));
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: Offset.zero);
+      addTearDown(gesture.removePointer);
+
+      await gesture.moveTo(tester.getCenter(themeButton));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('top_theme_hover_menu')), findsOneWidget);
+      expect(find.byKey(const Key('top_theme_option_light')), findsOneWidget);
+      expect(find.byKey(const Key('top_theme_option_sepia')), findsOneWidget);
+      expect(find.byKey(const Key('top_theme_option_dark')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('top_theme_option_sepia')));
+      await tester.pumpAndSettle();
+
+      final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(app.theme?.scaffoldBackgroundColor, AppTheme.originalSepiaSurface);
+      expect(
+        find.descendant(of: themeButton, matching: find.text('Sépia')),
+        findsOneWidget,
+      );
     },
   );
 }

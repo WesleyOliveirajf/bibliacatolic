@@ -30,15 +30,18 @@ class AppSettingsController extends ChangeNotifier {
     AppThemeChoice initialThemeChoice = AppThemeChoice.light,
     AppBackgroundStyle initialBackgroundStyle = AppBackgroundStyle.sacredImage,
     double initialSpeechRate = AudioPlaybackState.defaultSpeechRate,
+    Set<String> initialCompletedStudyLessons = const {},
     this.persist = false,
   }) : _fontSize = initialFontSize.clamp(minFontSize, maxFontSize),
        _themeChoice = initialThemeChoice,
        _backgroundStyle = initialBackgroundStyle,
-       _speechRate = initialSpeechRate.clamp(minSpeechRate, maxSpeechRate);
+       _speechRate = initialSpeechRate.clamp(minSpeechRate, maxSpeechRate),
+       _completedStudyLessons = Set<String>.from(initialCompletedStudyLessons);
 
   factory AppSettingsController.fromSaved() {
     final savedTheme = readLocalPref(_themePrefKey);
     final savedBg = readLocalPref(_backgroundPrefKey);
+    final savedLessons = readLocalPref(_completedLessonsPrefKey);
     final themeChoice = AppThemeChoice.values.firstWhere(
       (c) => c.name == savedTheme,
       orElse: () => AppThemeChoice.light,
@@ -47,15 +50,24 @@ class AppSettingsController extends ChangeNotifier {
       (s) => s.name == savedBg,
       orElse: () => AppBackgroundStyle.sacredImage,
     );
+    final completedLessons = savedLessons == null || savedLessons.trim().isEmpty
+        ? const <String>{}
+        : savedLessons
+              .split(',')
+              .map((item) => item.trim())
+              .where((item) => item.isNotEmpty)
+              .toSet();
     return AppSettingsController(
       initialThemeChoice: themeChoice,
       initialBackgroundStyle: backgroundStyle,
+      initialCompletedStudyLessons: completedLessons,
       persist: true,
     );
   }
 
   static const _themePrefKey = 'estudo_biblico_theme_choice';
   static const _backgroundPrefKey = 'estudo_biblico_background_style';
+  static const _completedLessonsPrefKey = 'estudo_biblico_completed_lessons';
 
   final bool persist;
 
@@ -74,6 +86,7 @@ class AppSettingsController extends ChangeNotifier {
   double _speechRate;
   final Set<String> _favoriteCicSections = {};
   final Set<int> _favoriteCatechismEntries = {};
+  final Set<String> _completedStudyLessons;
 
   double get fontSize => _fontSize;
   AppThemeChoice get themeChoice => _themeChoice;
@@ -83,6 +96,36 @@ class AppSettingsController extends ChangeNotifier {
   Set<String> get favoriteCicSections => Set.unmodifiable(_favoriteCicSections);
   Set<int> get favoriteCatechismEntries =>
       Set.unmodifiable(_favoriteCatechismEntries);
+  Set<String> get completedStudyLessons =>
+      Set.unmodifiable(_completedStudyLessons);
+
+  bool isStudyLessonCompleted(String lessonId) =>
+      _completedStudyLessons.contains(lessonId);
+
+  int completedLessonsCount(Iterable<String> lessonIds) =>
+      lessonIds.where(_completedStudyLessons.contains).length;
+
+  void toggleStudyLessonCompleted(String lessonId) {
+    if (!_completedStudyLessons.remove(lessonId)) {
+      _completedStudyLessons.add(lessonId);
+    }
+    if (persist) {
+      writeLocalPref(_completedLessonsPrefKey, _completedStudyLessons.join(','));
+    }
+    notifyListeners();
+  }
+
+  void markStudyLessonCompleted(String lessonId) {
+    if (_completedStudyLessons.add(lessonId)) {
+      if (persist) {
+        writeLocalPref(
+          _completedLessonsPrefKey,
+          _completedStudyLessons.join(','),
+        );
+      }
+      notifyListeners();
+    }
+  }
 
   bool isCicSectionFavorite(String id) => _favoriteCicSections.contains(id);
 

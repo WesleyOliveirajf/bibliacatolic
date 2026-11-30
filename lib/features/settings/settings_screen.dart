@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_settings.dart';
 import '../../app/app_theme.dart';
+import '../../data/audio/ambient_audio_service.dart';
+import '../../shared/widgets/ambient_sound_controls.dart';
 import '../../shared/widgets/font_size_controls.dart';
 import '../../shared/widgets/liturgical_style.dart';
 
@@ -10,9 +12,14 @@ import '../../shared/widgets/liturgical_style.dart';
 /// Separa claramente controles funcionais na Etapa 1 (fonte e tema) daqueles
 /// planejados para etapas posteriores (TTS, notificações, offline, Supabase).
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.settings});
+  const SettingsScreen({
+    super.key,
+    required this.settings,
+    this.ambientAudio,
+  });
 
   final AppSettingsController settings;
+  final AmbientAudioController? ambientAudio;
 
   @override
   Widget build(BuildContext context) {
@@ -160,6 +167,38 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              if (ambientAudio != null) ...[
+                const SizedBox(height: 14),
+                Card(
+                  key: const Key('settings_ambient_sound_card'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Som ambiente',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Escolha um fundo suave (chuva, fogueira ou '
+                          'meditação) para acompanhar a leitura e a oração. '
+                          'O volume começa bem baixo e você ajusta como '
+                          'preferir.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        AmbientSoundPanel(controller: ambientAudio!),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 22),
               const LiturgicalHeading(
                 'Controles planejados (ainda não funcionais)',

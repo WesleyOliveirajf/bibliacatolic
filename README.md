@@ -1,4 +1,4 @@
-4/0AUn6Hd8bc8Vv8_JXMPh9yfk-Jb2MUnU-9l4L8_ypRfF91u3ex75hE1iiBkK_Jds_ztccvA# Estudo Bíblico
+# Estudo Bíblico
 
 Site em Flutter Web com liturgia diária, leitura da Bíblia, biblioteca, orações e história dos papas.
 
