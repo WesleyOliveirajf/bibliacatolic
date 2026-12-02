@@ -111,6 +111,13 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     });
   }
 
+  void _selectVerse(int? number) {
+    setState(() {
+      _selectedVerseNumber = number;
+      _verseJumpScheduled = false;
+    });
+  }
+
   void _jumpToSelectedVerse() {
     if (_verseJumpScheduled) return;
     _verseJumpScheduled = true;
@@ -272,6 +279,27 @@ class _BibleReaderScreenState extends State<BibleReaderScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (MediaQuery.sizeOf(context).width < 600 &&
+            chapter.verses.isNotEmpty) ...[
+          DropdownButtonFormField<int>(
+            key: const Key('reader_verse_selector'),
+            initialValue: hasSelectedVerse ? selectedVerse : null,
+            decoration: const InputDecoration(labelText: 'Versículo'),
+            hint: const Text('Capítulo inteiro'),
+            isExpanded: true,
+            menuMaxHeight: 300,
+            items: [
+              const DropdownMenuItem<int>(child: Text('Capítulo inteiro')),
+              for (final verse in chapter.verses)
+                DropdownMenuItem(
+                  value: verse.number,
+                  child: Text('Versículo ${verse.number}'),
+                ),
+            ],
+            onChanged: _selectVerse,
+          ),
+          const SizedBox(height: 16),
+        ],
         AudioControlCard(
           key: ValueKey('${edition.id}_${book.id}_${chapter.number}'),
           audioService: widget.audioService,
@@ -381,6 +409,27 @@ class _ChapterNavigator extends StatelessWidget {
     final index = book.chapters.indexWhere(
       (item) => item.number == chapterNumber,
     );
+    final mobile = MediaQuery.sizeOf(context).width < 600;
+    final selector = DropdownButton<int>(
+      key: const Key('chapter_selector'),
+      value: chapterNumber,
+      isExpanded: mobile,
+      menuMaxHeight: 360,
+      items: [
+        for (final item in book.chapters)
+          DropdownMenuItem(
+            value: item.number,
+            child: Text(
+              'Capítulo ${item.number}',
+              maxLines: mobile ? 1 : null,
+              overflow: mobile ? TextOverflow.ellipsis : null,
+            ),
+          ),
+      ],
+      onChanged: (value) {
+        if (value != null) onSelect(value);
+      },
+    );
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -393,21 +442,7 @@ class _ChapterNavigator extends StatelessWidget {
           icon: const Icon(Icons.chevron_left_rounded),
         ),
         const SizedBox(width: 16),
-        DropdownButton<int>(
-          key: const Key('chapter_selector'),
-          value: chapterNumber,
-          menuMaxHeight: 360,
-          items: [
-            for (final item in book.chapters)
-              DropdownMenuItem(
-                value: item.number,
-                child: Text('Capítulo ${item.number}'),
-              ),
-          ],
-          onChanged: (value) {
-            if (value != null) onSelect(value);
-          },
-        ),
+        if (mobile) Expanded(child: selector) else selector,
         const SizedBox(width: 16),
         IconButton.filledTonal(
           key: const Key('next_chapter_button'),
