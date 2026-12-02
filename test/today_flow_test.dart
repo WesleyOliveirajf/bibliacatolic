@@ -52,13 +52,13 @@ void main() {
 
     expect(
       tester.getTopLeft(navigation).dy,
-      lessThan(tester.getTopLeft(pageTitle).dy),
+      greaterThan(tester.getTopLeft(pageTitle).dy),
     );
     expect(
       tester.getTopLeft(rosary).dy,
       greaterThan(tester.getBottomLeft(celebration).dy),
     );
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -20,6 +20,9 @@ import 'app_settings.dart';
 import 'app_theme.dart';
 
 class AppShell extends StatefulWidget {
+  /// Mantém o layout atual do site a partir desta largura lógica.
+  static const mobileBreakpoint = 600.0;
+
   const AppShell({
     super.key,
     required this.dependencies,
@@ -138,6 +141,69 @@ class _AppShellState extends State<AppShell> {
     showAmbientSoundSheet(context, controller);
   }
 
+  Future<void> _openMobileMore() async {
+    final selection = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(
+                  'Explorar',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                trailing: IconButton(
+                  tooltip: 'Fechar',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ),
+              for (var index = 4; index < _sections.length; index++)
+                ListTile(
+                  key: Key('mobile_more_section_$index'),
+                  minVerticalPadding: 12,
+                  selected: index == _currentIndex,
+                  leading: Icon(_sections[index].icon),
+                  title: Text(_sections[index].label),
+                  onTap: () => Navigator.of(context).pop(index),
+                ),
+              const Divider(),
+              if (widget.ambientAudio != null)
+                ListTile(
+                  key: const Key('mobile_more_ambient_sound'),
+                  minVerticalPadding: 12,
+                  leading: const Icon(Icons.headphones_outlined),
+                  title: const Text('Som ambiente'),
+                  onTap: () => Navigator.of(context).pop(-1),
+                ),
+              ListTile(
+                minVerticalPadding: 12,
+                leading: const Icon(Icons.tune_rounded),
+                title: const Text('Aparência e leitura'),
+                onTap: () => Navigator.of(context).pop(-2),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || selection == null) return;
+    switch (selection) {
+      case -1:
+        _openAmbientSound();
+      case -2:
+        _openSettings();
+      default:
+        _selectSection(selection);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget buildPage(int index) {
@@ -161,58 +227,154 @@ class _AppShellState extends State<AppShell> {
           audioService: widget.dependencies.audioService,
           settings: widget.settings,
         ),
-        3 => PrayersScreen(repository: widget.dependencies.liturgyRepository),
+        3 => PrayersScreen(
+          repository: widget.dependencies.liturgyRepository,
+          audioService: widget.dependencies.audioService,
+          settings: widget.settings,
+        ),
         4 => const PopesScreen(),
         5 => const PatristicsScreen(),
         _ => const ChurchHistoryScreen(),
       };
     }
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            RepaintBoundary(
-              child: _SiteHeader(
-                sections: _sections,
-                selectedIndex: _currentIndex,
-                themeChoice: widget.settings.themeChoice,
-                ambientAudio: widget.ambientAudio,
-                onSelect: _selectSection,
-                onToggleTheme: widget.settings.toggleLightDark,
-                onSelectTheme: widget.settings.setThemeChoice,
-                onAmbientSound: _openAmbientSound,
-                onSearch: _openSearch,
-                onSettings: _openSettings,
-              ),
-            ),
-            Expanded(
-              child: SiteBackdrop(
-                child: IndexedStack(
-                  index: _currentIndex,
-                  sizing: StackFit.expand,
-                  children: [
-                    for (var index = 0; index < _sections.length; index++)
-                      ExcludeFocus(
-                        excluding: index != _currentIndex,
-                        child: RepaintBoundary(
-                          child: Center(
-                            child: SizedBox(
-                              width:
-                                  index == 0 ||
-                                      index == _popesIndex ||
-                                      index == _patristicsIndex
-                                  ? 1240
-                                  : 1020,
-                              height: double.infinity,
-                              child: buildPage(index),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final mobile = constraints.maxWidth < AppShell.mobileBreakpoint;
+        return Scaffold(
+          bottomNavigationBar: mobile
+              ? NavigationBar(
+                  key: const Key('mobile_navigation'),
+                  selectedIndex: _currentIndex < 4 ? _currentIndex : 4,
+                  labelTextStyle: const WidgetStatePropertyAll(
+                    TextStyle(fontSize: 12, overflow: TextOverflow.ellipsis),
+                  ),
+                  onDestinationSelected: (index) {
+                    if (index == 4) {
+                      _openMobileMore();
+                    } else {
+                      _selectSection(index);
+                    }
+                  },
+                  destinations: [
+                    for (final section in _sections.take(4))
+                      NavigationDestination(
+                        icon: Icon(section.icon),
+                        selectedIcon: Icon(section.selectedIcon),
+                        label: section.label,
+                      ),
+                    const NavigationDestination(
+                      icon: Icon(Icons.more_horiz_rounded),
+                      label: 'Mais',
+                    ),
+                  ],
+                )
+              : null,
+          body: SafeArea(
+            bottom: !mobile,
+            child: Column(
+              children: [
+                RepaintBoundary(
+                  child: mobile
+                      ? _MobileHeader(
+                          onHome: () => _selectSection(0),
+                          onSearch: _openSearch,
+                          onSettings: _openSettings,
+                        )
+                      : _SiteHeader(
+                          sections: _sections,
+                          selectedIndex: _currentIndex,
+                          themeChoice: widget.settings.themeChoice,
+                          ambientAudio: widget.ambientAudio,
+                          onSelect: _selectSection,
+                          onToggleTheme: widget.settings.toggleLightDark,
+                          onSelectTheme: widget.settings.setThemeChoice,
+                          onAmbientSound: _openAmbientSound,
+                          onSearch: _openSearch,
+                          onSettings: _openSettings,
+                        ),
+                ),
+                Expanded(
+                  child: SiteBackdrop(
+                    child: IndexedStack(
+                      index: _currentIndex,
+                      sizing: StackFit.expand,
+                      children: [
+                        for (var index = 0; index < _sections.length; index++)
+                          ExcludeFocus(
+                            excluding: index != _currentIndex,
+                            child: RepaintBoundary(
+                              child: Center(
+                                child: SizedBox(
+                                  width:
+                                      index == 0 ||
+                                          index == _popesIndex ||
+                                          index == _patristicsIndex
+                                      ? 1240
+                                      : 1020,
+                                  height: double.infinity,
+                                  child: buildPage(index),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                  ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MobileHeader extends StatelessWidget {
+  const _MobileHeader({
+    required this.onHome,
+    required this.onSearch,
+    required this.onSettings,
+  });
+
+  final VoidCallback onHome;
+  final VoidCallback onSearch;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: const Key('mobile_header'),
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: _BrandButton(
+                  compact: true,
+                  showTagline: false,
+                  onTap: onHome,
                 ),
               ),
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              key: const Key('top_search_button'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              tooltip: 'Buscar',
+              onPressed: onSearch,
+              icon: const Icon(Icons.search_rounded),
+            ),
+            IconButton(
+              key: const Key('top_settings_button'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              tooltip: 'Ajustes',
+              onPressed: onSettings,
+              icon: const Icon(Icons.tune_rounded),
             ),
           ],
         ),

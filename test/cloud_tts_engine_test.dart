@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:estudo_biblico/data/audio/audio_service.dart';
 import 'package:estudo_biblico/data/audio/cloud_tts_engine.dart';
+import 'package:estudo_biblico/data/audio/device_tts_audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -14,7 +14,10 @@ import 'fake_tts_engine.dart';
 class _FakePlayer implements CloudAudioPlayer {
   final _complete = StreamController<void>.broadcast();
   final played = <Uint8List>[];
+  int pauses = 0;
+  int resumes = 0;
   int stops = 0;
+  bool disposed = false;
 
   @override
   Stream<void> get onComplete => _complete.stream;
@@ -23,12 +26,21 @@ class _FakePlayer implements CloudAudioPlayer {
   Future<void> play(Uint8List mp3) async => played.add(mp3);
 
   @override
+  Future<void> pause() async => pauses++;
+
+  @override
+  Future<void> resume() async => resumes++;
+
+  @override
   Future<void> stop() async => stops++;
 
   void finish() => _complete.add(null);
 
   @override
-  void dispose() => _complete.close();
+  void dispose() {
+    disposed = true;
+    _complete.close();
+  }
 }
 
 void main() {
@@ -148,4 +160,112 @@ void main() {
     expect(await engine.isLanguageAvailable('pt-BR'), isTrue);
     expect(await engine.isLanguageAvailable('en-US'), isFalse);
   });
+
+  test(
+    'circuit breaker evita repetir 503 e seleciona melhor voz natural do dispositivo',
+    () async {
+      var requests = 0;
+      final client = MockClient((_) async {
+        requests++;
+        return http.Response('{"error":"Voz neural não configurada"}', 503);
+      });
+      const roboticEddy = TtsVoiceOption(
+        name: 'Eddy (Português (Brasil))',
+        locale: 'pt-BR',
+      );
+      const naturalLocal = TtsVoiceOption(
+        name: 'Microsoft Francisca Online (Natural) - Portuguese (Brazil)',
+        locale: 'pt-BR',
+        isNatural: true,
+      );
+      final fallback = FakeTtsEngine(voices: const [roboticEddy, naturalLocal]);
+      var now = DateTime(2026, 12, 2, 12, 0);
+      final engine = CloudTtsEngine(
+        endpoint: endpoint,
+        client: client,
+        player: _FakePlayer(),
+        fallback: fallback,
+        clock: () => now,
+      );
+
+      var voiceChanges = 0;
+      engine.setVoicesChangedHandler(() => voiceChanges++);
+
+      await engine.speak('Primeiro verso');
+      expect(requests, 1);
+      expect(voiceChanges, 1);
+      expect(engine.isUsingCloudVoice, isFalse);
+      expect(fallback.lastVoice?.name, naturalLocal.name);
+      expect(fallback.spokenTexts, ['Primeiro verso']);
+
+      // Segunda leitura dentro da janela de cooldown vai direto ao fallback.
+      await engine.speak('Segundo verso');
+      expect(requests, 1);
+      expect(fallback.spokenTexts, ['Primeiro verso', 'Segundo verso']);
+
+      // Ao trocar voz manualmente no fallback, ela é aplicada ao motor local.
+      await engine.setVoice(roboticEddy);
+      expect(fallback.lastVoice?.name, roboticEddy.name);
+    },
+  );
+
+  test(
+    'cache em memória e prefetch evitam novas requisições HTTP e pause/resume preserva o MP3',
+    () async {
+      var requests = 0;
+      final client = MockClient((request) async {
+        requests++;
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final text = body['text'] as String;
+        return http.Response.bytes(utf8.encode('mp3:$text'), 200);
+      });
+      final player = _FakePlayer();
+      final engine = CloudTtsEngine(
+        endpoint: endpoint,
+        client: client,
+        player: player,
+        fallback: FakeTtsEngine(),
+      );
+      final service = DeviceTtsAudioService(engine: engine);
+
+      await service.play(
+        contentId: 'c1',
+        title: 'Leitura',
+        segments: const [
+          AudioSegment(id: 's1', label: 'Trecho 1', text: 'No princípio.'),
+          AudioSegment(id: 's2', label: 'Trecho 2', text: 'Era o Verbo.'),
+        ],
+      );
+
+      // Prefetch do trecho 2 já deve ter aquecido o cache durante o trecho 1.
+      await Future<void>.delayed(Duration.zero);
+      expect(requests, 2);
+      expect(player.played.length, 1);
+
+      // Pausa e retoma no ponto exato sem nova requisição nem reinício do player.
+      await service.pause();
+      expect(player.pauses, 1);
+      expect(service.state.status, AudioPlaybackStatus.paused);
+      expect(service.state.supportsMidSentencePause, isTrue);
+
+      await service.resume();
+      expect(player.resumes, 1);
+      expect(requests, 2);
+      expect(player.played.length, 1);
+
+      // Ao concluir o trecho 1, o trecho 2 toca direto do cache sem HTTP extra.
+      player.finish();
+      await Future<void>.delayed(Duration.zero);
+      expect(requests, 2);
+      expect(player.played.length, 2);
+
+      // Repetir o trecho 1 também acerta o cache.
+      await service.previousSegment();
+      await Future<void>.delayed(Duration.zero);
+      expect(requests, 2);
+      expect(player.played.length, 3);
+
+      service.dispose();
+    },
+  );
 }

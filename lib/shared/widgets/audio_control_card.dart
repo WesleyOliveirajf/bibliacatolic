@@ -32,7 +32,31 @@ class _AudioControlCardState extends State<AudioControlCard> {
   @override
   void initState() {
     super.initState();
-    widget.audioService.refreshVoices();
+    _restoreSavedPreferences();
+  }
+
+  Future<void> _restoreSavedPreferences() async {
+    await widget.audioService.refreshVoices();
+    if (!mounted) return;
+    if (widget.audioService.state.status != AudioPlaybackStatus.idle) return;
+
+    final savedRate = widget.settings.speechRate;
+    if ((widget.audioService.state.speechRate - savedRate).abs() > 0.01) {
+      await widget.audioService.setSpeechRate(savedRate);
+      if (!mounted) return;
+    }
+
+    final savedVoiceId = widget.settings.preferredVoiceId;
+    if (savedVoiceId != null &&
+        widget.audioService.state.status == AudioPlaybackStatus.idle) {
+      for (final voice in widget.audioService.state.availableVoices) {
+        if (voice.id == savedVoiceId &&
+            widget.audioService.state.selectedVoice != voice) {
+          await widget.audioService.selectVoice(voice);
+          break;
+        }
+      }
+    }
   }
 
   String _formatRate(double rate) {
@@ -75,11 +99,13 @@ class _AudioControlCardState extends State<AudioControlCard> {
             isThisContent && playback.status == AudioPlaybackStatus.error;
 
         final badgeLabel = switch (true) {
+          _ when isPlayingHere && playback.usingCloudVoice => 'Voz neural',
           _ when isPlayingHere => 'Reproduzindo',
           _ when isPausedHere => 'Pausado',
           _ when isInitializingHere => 'Preparando...',
           _ when isVoiceUnavailable => 'Voz indisponível',
           _ when isErrorHere => 'Erro no áudio',
+          _ when playback.usingCloudVoice => 'Voz neural',
           _ when playback.selectedVoice?.isNatural == true => 'Voz natural',
           _ => 'TTS local',
         };
@@ -94,9 +120,7 @@ class _AudioControlCardState extends State<AudioControlCard> {
             : selectedVoiceLabel != null
             ? 'Voz selecionada: $selectedVoiceLabel. Toque em Ouvir para '
                   'escutar este texto em português.'
-            : 'Toque em Ouvir para escutar este texto em português. '
-                  'No Android, a pausa interrompe o trecho atual e a retomada '
-                  'recomeça do início desse trecho.';
+            : 'Toque em Ouvir para escutar este texto em português.';
 
         return Card(
           child: Padding(
@@ -232,8 +256,10 @@ class _AudioControlCardState extends State<AudioControlCard> {
                         visualDensity: VisualDensity.compact,
                         selected: selected,
                         label: Text(voice.displayLabel),
-                        onSelected: (_) =>
-                            widget.audioService.selectVoice(voice),
+                        onSelected: (_) {
+                          widget.settings.setPreferredVoiceId(voice.id);
+                          widget.audioService.selectVoice(voice);
+                        },
                       );
                     }).toList(),
                   ),

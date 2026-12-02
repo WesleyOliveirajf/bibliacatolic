@@ -16,10 +16,15 @@ class FakeTtsEngine implements TtsEngine {
   TtsVoiceOption? lastVoice;
   double? lastPluginRate;
   int stopCalls = 0;
+  bool disposed = false;
 
   VoidCallback? _onComplete;
   VoidCallback? _onCancel;
   void Function(String message)? _onError;
+  VoidCallback? _onVoicesChanged;
+
+  @override
+  bool get isUsingCloudVoice => false;
 
   @override
   Future<bool> isLanguageAvailable(String languageTag) async {
@@ -59,10 +64,19 @@ class FakeTtsEngine implements TtsEngine {
   }
 
   @override
+  Future<bool> pause() async => false;
+
+  @override
+  Future<bool> resume() async => false;
+
+  @override
   Future<void> stop() async {
     stopCalls++;
     _onCancel?.call();
   }
+
+  @override
+  void prefetch(String text) {}
 
   @override
   void setCompletionHandler(VoidCallback onComplete) {
@@ -79,11 +93,25 @@ class FakeTtsEngine implements TtsEngine {
     _onError = onError;
   }
 
+  @override
+  void setVoicesChangedHandler(VoidCallback? onVoicesChanged) {
+    _onVoicesChanged = onVoicesChanged;
+  }
+
+  @override
+  void dispose() {
+    disposed = true;
+  }
+
   void completeCurrentUtterance() {
     _onComplete?.call();
   }
 
   void emitError(String message) {
     _onError?.call(message);
+  }
+
+  void emitVoicesChanged() {
+    _onVoicesChanged?.call();
   }
 }

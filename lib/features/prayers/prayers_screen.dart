@@ -1,16 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app_settings.dart';
 import '../../app/app_theme.dart';
+import '../../data/audio/audio_service.dart';
 import '../../data/models/liturgy_models.dart';
 import '../../data/repositories/liturgy_repository.dart';
+import '../../shared/widgets/audio_control_card.dart';
 import '../../shared/widgets/demo_banner.dart';
+import '../../shared/widgets/font_size_controls.dart';
 import '../../shared/widgets/liturgical_style.dart';
 import 'prayer_catalog.dart';
 
 class PrayersScreen extends StatefulWidget {
-  const PrayersScreen({super.key, required this.repository});
+  const PrayersScreen({
+    super.key,
+    required this.repository,
+    this.audioService,
+    this.settings,
+  });
 
   final LiturgyRepository repository;
+  final AudioService? audioService;
+  final AppSettingsController? settings;
 
   @override
   State<PrayersScreen> createState() => _PrayersScreenState();
@@ -38,7 +49,11 @@ class _PrayersScreenState extends State<PrayersScreen> {
   void _openPrayer(BuildContext context, CatholicPrayer prayer) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => PrayerDetailScreen(prayer: prayer),
+        builder: (_) => PrayerDetailScreen(
+          prayer: prayer,
+          audioService: widget.audioService,
+          settings: widget.settings,
+        ),
       ),
     );
   }
@@ -211,17 +226,50 @@ class _SaintPrayerCard extends StatelessWidget {
 }
 
 class PrayerDetailScreen extends StatelessWidget {
-  const PrayerDetailScreen({super.key, required this.prayer});
+  const PrayerDetailScreen({
+    super.key,
+    required this.prayer,
+    this.audioService,
+    this.settings,
+  });
 
   final CatholicPrayer prayer;
+  final AudioService? audioService;
+  final AppSettingsController? settings;
+
+  List<AudioSegment> _buildAudioSegments() {
+    final parts = prayer.text
+        .split(RegExp(r'\n{2,}'))
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.length <= 1) {
+      return [
+        AudioSegment(
+          id: '${prayer.id}_full',
+          label: prayer.title,
+          text: '${prayer.title}. ${prayer.text}',
+        ),
+      ];
+    }
+    return [
+      for (var i = 0; i < parts.length; i++)
+        AudioSegment(
+          id: '${prayer.id}_p$i',
+          label: i == 0 ? prayer.title : 'Parte ${i + 1}',
+          text: i == 0 ? '${prayer.title}. ${parts[i]}' : parts[i],
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final activeSettings = settings ?? AppSettingsScope.maybeOf(context);
+    final activeAudio = audioService;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(prayer.category)),
-      body: LiturgicalPage(
+    Widget buildBody(double fontSize) {
+      return LiturgicalPage(
         children: [
           Card(
             color: colors.tertiaryContainer,
@@ -241,18 +289,40 @@ class PrayerDetailScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (activeAudio != null && activeSettings != null) ...[
+            const SizedBox(height: 16),
+            AudioControlCard(
+              audioService: activeAudio,
+              settings: activeSettings,
+              contentId: 'prayer_${prayer.id}',
+              contentTitle: prayer.title,
+              segments: _buildAudioSegments(),
+            ),
+            const SizedBox(height: 14),
+            FontSizeControls(settings: activeSettings),
+          ],
           const SizedBox(height: 16),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(22),
               child: Text(
                 prayer.text,
-                style: AppTheme.readingStyle(context, 19),
+                style: AppTheme.readingStyle(context, fontSize),
               ),
             ),
           ),
         ],
-      ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(prayer.category)),
+      body: activeSettings == null
+          ? buildBody(19)
+          : ListenableBuilder(
+              listenable: activeSettings,
+              builder: (context, _) => buildBody(activeSettings.fontSize),
+            ),
     );
   }
 }

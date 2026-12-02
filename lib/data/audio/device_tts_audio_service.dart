@@ -5,9 +5,10 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'audio_service.dart';
 import 'spoken_text.dart';
 
-/// Abstração mínima do motor nativo de síntese de voz para permitir testes
+/// Abstração mínima do motor de síntese de voz para permitir testes
 /// determinísticos sem depender do canal nativo no ambiente de teste.
 abstract interface class TtsEngine {
+  bool get isUsingCloudVoice;
   Future<bool> isLanguageAvailable(String languageTag);
   Future<List<TtsVoiceOption>> getVoices();
   Future<void> setLanguage(String languageTag);
@@ -17,10 +18,15 @@ abstract interface class TtsEngine {
   Future<void> setVolume(double volume);
   Future<void> configurePlatformAudio();
   Future<void> speak(String text);
+  Future<bool> pause();
+  Future<bool> resume();
   Future<void> stop();
+  void prefetch(String text);
   void setCompletionHandler(VoidCallback onComplete);
   void setCancelHandler(VoidCallback onCancel);
   void setErrorHandler(void Function(String message) onError);
+  void setVoicesChangedHandler(VoidCallback? onVoicesChanged);
+  void dispose();
 }
 
 /// Adaptador real sobre o plugin `flutter_tts` (Web Speech API, Android
@@ -29,6 +35,9 @@ class FlutterTtsEngine implements TtsEngine {
   FlutterTtsEngine([FlutterTts? tts]) : _tts = tts ?? FlutterTts();
 
   final FlutterTts _tts;
+
+  @override
+  bool get isUsingCloudVoice => false;
 
   @override
   Future<bool> isLanguageAvailable(String languageTag) async {
@@ -42,24 +51,73 @@ class FlutterTtsEngine implements TtsEngine {
   Future<List<TtsVoiceOption>> getVoices() async {
     try {
       var raw = await _tts.getVoices;
-      // Na Web (Chrome/Edge), speechSynthesis.getVoices() pode retornar vazio
-      // na primeira chamada antes de carregar a lista de vozes.
-      if (kIsWeb && (raw is! List || raw.isEmpty)) {
-        await Future<void>.delayed(const Duration(milliseconds: 180));
-        raw = await _tts.getVoices;
+      // Na Web (Chrome/Edge), speechSynthesis.getVoices() carrega de forma
+      // assíncrona após o primeiro acesso; fazemos backoff curto até povoar.
+      if (kIsWeb) {
+        const delays = [100, 200, 300, 400];
+        for (var i = 0; i < delays.length && (raw is! List || raw.isEmpty); i++) {
+          await Future<void>.delayed(Duration(milliseconds: delays[i]));
+          raw = await _tts.getVoices;
+        }
+        // Em alguns navegadores, as vozes locais aparecem primeiro e as vozes
+        // Online (Natural) chegam alguns milissegundos depois.
+        if (raw is List && raw.isNotEmpty) {
+          final hasNatural = raw.any(
+            (item) =>
+                item is Map &&
+                DeviceTtsAudioService.isNaturalVoiceName(
+                  item['name']?.toString() ?? '',
+                ),
+          );
+          if (!hasNatural) {
+            await Future<void>.delayed(const Duration(milliseconds: 220));
+            final refreshed = await _tts.getVoices;
+            if (refreshed is List && refreshed.isNotEmpty) {
+              raw = refreshed;
+            }
+          }
+        }
       }
       if (raw is! List) return const [];
+
+      final isAndroid =
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
       final voices = <TtsVoiceOption>[];
       for (final item in raw) {
         if (item is! Map) continue;
         final name = item['name']?.toString().trim() ?? '';
         final locale = item['locale']?.toString().trim() ?? '';
         if (name.isEmpty || locale.isEmpty) continue;
+
+        final features = item['features']?.toString().toLowerCase() ?? '';
+        if (isAndroid && features.contains('notinstalled')) {
+          continue;
+        }
+
+        final identifier = item['identifier']?.toString().trim();
+        final quality = item['quality']?.toString().trim();
+        final rawNetwork = item['network_required'];
+        final networkRequired =
+            rawNetwork == true ||
+            rawNetwork == 1 ||
+            rawNetwork?.toString() == '1' ||
+            rawNetwork?.toString().toLowerCase() == 'true';
+
         voices.add(
           TtsVoiceOption(
             name: name,
             locale: locale,
-            isNatural: DeviceTtsAudioService.isNaturalVoiceName(name),
+            identifier: (identifier == null || identifier.isEmpty)
+                ? null
+                : identifier,
+            quality: (quality == null || quality.isEmpty) ? null : quality,
+            networkRequired: networkRequired,
+            isNatural: DeviceTtsAudioService.isNaturalVoice(
+              name: name,
+              quality: quality,
+              identifier: identifier,
+              networkRequired: networkRequired,
+            ),
           ),
         );
       }
@@ -78,7 +136,14 @@ class FlutterTtsEngine implements TtsEngine {
 
   @override
   Future<void> setVoice(TtsVoiceOption voice) async {
-    await _tts.setVoice({'name': voice.name, 'locale': voice.locale});
+    final payload = <String, String>{
+      'name': voice.name,
+      'locale': voice.locale,
+    };
+    if (voice.identifier != null && voice.identifier!.isNotEmpty) {
+      payload['identifier'] = voice.identifier!;
+    }
+    await _tts.setVoice(payload);
   }
 
   @override
@@ -101,11 +166,12 @@ class FlutterTtsEngine implements TtsEngine {
     await _tts.awaitSpeakCompletion(false);
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       await _tts.setSharedInstance(true);
-      await _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [
-        IosTextToSpeechAudioCategoryOptions.allowBluetooth,
-        IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
-        IosTextToSpeechAudioCategoryOptions.defaultToSpeaker,
-      ], IosTextToSpeechAudioMode.spokenAudio);
+      await _tts.autoStopSharedSession(false);
+      await _tts.setIosAudioCategory(
+        IosTextToSpeechAudioCategory.playback,
+        [IosTextToSpeechAudioCategoryOptions.mixWithOthers],
+        IosTextToSpeechAudioMode.spokenAudio,
+      );
     }
   }
 
@@ -115,9 +181,23 @@ class FlutterTtsEngine implements TtsEngine {
   }
 
   @override
+  Future<bool> pause() async => false;
+
+  @override
+  Future<bool> resume() async => false;
+
+  @override
   Future<void> stop() async {
     await _tts.stop();
+    if (kIsWeb) {
+      // Aguarda um ciclo curto para o speechSynthesis.cancel() concluir na Web
+      // antes de disparar nova fala na sequência.
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+    }
   }
+
+  @override
+  void prefetch(String text) {}
 
   @override
   void setCompletionHandler(VoidCallback onComplete) {
@@ -135,9 +215,16 @@ class FlutterTtsEngine implements TtsEngine {
       onError(message?.toString() ?? 'Erro desconhecido no motor de voz.');
     });
   }
+
+  @override
+  void setVoicesChangedHandler(VoidCallback? onVoicesChanged) {}
+
+  @override
+  void dispose() {}
 }
 
-/// Serviço de áudio real usando o TTS nativo do dispositivo ou navegador.
+/// Serviço de áudio real usando o motor TTS (nuvem com fallback para o
+/// dispositivo ou navegador).
 ///
 /// Prioriza automaticamente vozes neurais/naturais em português do Brasil
 /// (evitando vozes robóticas/novidade do sistema) e normaliza a taxa de fala
@@ -193,6 +280,8 @@ class DeviceTtsAudioService implements AudioService {
     'francisca',
     'antonio',
     'thalita',
+    'macerio',
+    'macério',
     'luciana',
     'felipe',
     'fernanda',
@@ -230,8 +319,11 @@ class DeviceTtsAudioService implements AudioService {
   final ValueNotifier<AudioPlaybackState> _state;
 
   List<AudioSegment> _segments = const [];
+  List<String> _currentChunks = const [];
+  int _currentChunkIndex = 0;
   bool _platformConfigured = false;
   bool _userChoseVoice = false;
+  bool _pausedInPlace = false;
   int _generation = 0;
 
   @override
@@ -245,6 +337,8 @@ class DeviceTtsAudioService implements AudioService {
     if (_roboticKeywords.any(lower.contains)) return false;
     return lower.contains('natural') ||
         lower.contains('neural') ||
+        lower.contains('dragonhd') ||
+        lower.contains('multilingual') ||
         lower.contains('premium') ||
         lower.contains('enhanced') ||
         lower.contains('aprimorada') ||
@@ -255,6 +349,35 @@ class DeviceTtsAudioService implements AudioService {
         lower.contains('-network') ||
         lower.contains('google português') ||
         lower.contains('google portugues');
+  }
+
+  static bool isNaturalVoice({
+    required String name,
+    String? quality,
+    String? identifier,
+    bool networkRequired = false,
+  }) {
+    if (_isRoboticVoiceName(name) ||
+        (identifier != null && _isRoboticVoiceName(identifier))) {
+      return false;
+    }
+    final q = (quality ?? '').toLowerCase();
+    if (q == 'premium' ||
+        q == 'enhanced' ||
+        q == 'very high' ||
+        q == 'high') {
+      return true;
+    }
+    final id = (identifier ?? '').toLowerCase();
+    if (id.contains('premium') ||
+        id.contains('enhanced') ||
+        id.contains('siri') ||
+        id.contains('neural') ||
+        id.contains('natural')) {
+      return true;
+    }
+    if (networkRequired) return true;
+    return isNaturalVoiceName(name);
   }
 
   static bool _isRoboticVoiceName(String name) {
@@ -269,6 +392,8 @@ class DeviceTtsAudioService implements AudioService {
   /// e rebaixando vozes robóticas antigas.
   static int scoreVoice(TtsVoiceOption voice, String preferredLanguage) {
     final name = voice.name.toLowerCase();
+    final idLower = (voice.identifier ?? '').toLowerCase();
+    final qualityLower = (voice.quality ?? '').toLowerCase();
     final locale = _normalizeLocale(voice.locale);
     final preferred = _normalizeLocale(preferredLanguage);
     final baseLang = preferred.split('-').first;
@@ -282,10 +407,19 @@ class DeviceTtsAudioService implements AudioService {
       score += 10;
     }
 
-    if (_isRoboticVoiceName(name)) {
+    if (voice.isCloud) {
+      score += 160;
+    }
+
+    if (_isRoboticVoiceName(name) || _isRoboticVoiceName(idLower)) {
       score -= 220;
     }
-    if (name.contains('online (natural)') ||
+
+    if (name.contains('dragonhd')) {
+      score += 175;
+    } else if (name.contains('multilingual')) {
+      score += 160;
+    } else if (name.contains('online (natural)') ||
         name.contains('neural') ||
         name.contains('wavenet') ||
         name.contains('studio') ||
@@ -308,6 +442,35 @@ class DeviceTtsAudioService implements AudioService {
       score += 75;
     }
 
+    if (qualityLower == 'premium') {
+      score += 150;
+    } else if (qualityLower == 'very high') {
+      score += 135;
+    } else if (qualityLower == 'enhanced') {
+      score += 130;
+    } else if (qualityLower == 'high') {
+      score += 110;
+    } else if (qualityLower == 'normal') {
+      score += 30;
+    } else if (qualityLower == 'low' || qualityLower == 'very low') {
+      score -= 60;
+    }
+
+    if (idLower.contains('siri')) {
+      score += 135;
+    }
+    if (idLower.contains('premium')) {
+      score += 145;
+    } else if (idLower.contains('enhanced')) {
+      score += 125;
+    } else if (idLower.contains('compact')) {
+      score -= 120;
+    }
+
+    if (voice.networkRequired) {
+      score += 25;
+    }
+
     if (_knownHumanVoices.any(name.contains)) {
       score += 55;
     }
@@ -321,24 +484,35 @@ class DeviceTtsAudioService implements AudioService {
     String languageTag,
   ) {
     final baseLang = _normalizeLocale(languageTag).split('-').first;
-    final matching = <TtsVoiceOption>[];
-    final seen = <String>{};
+    final candidates = <TtsVoiceOption>[];
     for (final voice in voices) {
       final normLocale = _normalizeLocale(voice.locale);
       if (normLocale != baseLang && !normLocale.startsWith('$baseLang-')) {
         continue;
       }
-      if (!seen.add(voice.id)) continue;
-      matching.add(
+      candidates.add(
         TtsVoiceOption(
           name: voice.name,
           locale: voice.locale,
-          isNatural: voice.isNatural || isNaturalVoiceName(voice.name),
+          identifier: voice.identifier,
+          quality: voice.quality,
+          networkRequired: voice.networkRequired,
+          isCloud: voice.isCloud,
+          isNatural:
+              voice.isNatural ||
+              isNaturalVoice(
+                name: voice.name,
+                quality: voice.quality,
+                identifier: voice.identifier,
+                networkRequired: voice.networkRequired,
+              ),
         ),
       );
     }
 
-    matching.sort((a, b) {
+    // Ordena antes de deduplicar para que variantes Premium/Enhanced com o
+    // mesmo nome e locale (comum no iOS) vençam variantes Compact.
+    candidates.sort((a, b) {
       final byScore = scoreVoice(
         b,
         languageTag,
@@ -347,9 +521,21 @@ class DeviceTtsAudioService implements AudioService {
       return a.displayLabel.compareTo(b.displayLabel);
     });
 
+    final matching = <TtsVoiceOption>[];
+    final seen = <String>{};
+    for (final voice in candidates) {
+      if (seen.add(voice.id)) {
+        matching.add(voice);
+      }
+    }
+
     // Oculta vozes novidade/robóticas do seletor quando já existem vozes reais.
     final nonRobotic = matching
-        .where((voice) => !_isRoboticVoiceName(voice.name))
+        .where(
+          (voice) =>
+              !_isRoboticVoiceName(voice.name) &&
+              !_isRoboticVoiceName(voice.identifier ?? ''),
+        )
         .toList();
     return nonRobotic.isNotEmpty ? nonRobotic : matching;
   }
@@ -361,13 +547,28 @@ class DeviceTtsAudioService implements AudioService {
       // controlados pelo contador `_generation`.
     });
     _engine.setErrorHandler((message) {
+      final lower = message.toLowerCase();
+      if (lower.contains('interrupted') ||
+          lower.contains('canceled') ||
+          lower.contains('cancelled')) {
+        return;
+      }
+      final status = _state.value.status;
+      if (status != AudioPlaybackStatus.playing &&
+          status != AudioPlaybackStatus.initializing) {
+        return;
+      }
       _state.value = _state.value.copyWith(
         status: AudioPlaybackStatus.error,
         statusHeadline: 'Erro ao reproduzir voz',
         statusDetail:
-            'O motor de voz do dispositivo retornou um erro ($message). '
+            'O motor de voz retornou um erro ($message). '
             'Você pode tentar novamente.',
       );
+    });
+    _engine.setVoicesChangedHandler(() {
+      _userChoseVoice = false;
+      refreshVoices(languageTag: _state.value.languageTag);
     });
   }
 
@@ -397,17 +598,28 @@ class DeviceTtsAudioService implements AudioService {
     try {
       final allVoices = await _engine.getVoices();
       final ranked = rankVoicesForLanguage(allVoices, languageTag);
-      if (ranked.isEmpty) return;
+      if (ranked.isEmpty) {
+        _state.value = _state.value.copyWith(
+          usingCloudVoice: _engine.isUsingCloudVoice,
+        );
+        return;
+      }
 
       final current = _state.value.selectedVoice;
-      final selected =
-          (_userChoseVoice && current != null && ranked.contains(current))
-          ? current
+      final matchedCurrent = current == null
+          ? null
+          : ranked.cast<TtsVoiceOption?>().firstWhere(
+              (v) => v == current,
+              orElse: () => null,
+            );
+      final selected = (_userChoseVoice && matchedCurrent != null)
+          ? matchedCurrent
           : ranked.first;
 
       _state.value = _state.value.copyWith(
         availableVoices: ranked,
         selectedVoice: selected,
+        usingCloudVoice: _engine.isUsingCloudVoice,
       );
     } catch (_) {
       // Ambientes sem suporte a listagem de vozes continuam usando setLanguage.
@@ -418,9 +630,23 @@ class DeviceTtsAudioService implements AudioService {
   Future<void> selectVoice(TtsVoiceOption voice) async {
     _userChoseVoice = true;
     final wasPlaying = _state.value.status == AudioPlaybackStatus.playing;
+    final wasPausedInPlace =
+        _state.value.status == AudioPlaybackStatus.paused && _pausedInPlace;
     _state.value = _state.value.copyWith(selectedVoice: voice);
 
-    if (!wasPlaying) return;
+    if (wasPausedInPlace) {
+      _pausedInPlace = false;
+      try {
+        await _engine.stop();
+      } catch (_) {}
+    }
+
+    if (!wasPlaying) {
+      try {
+        await _engine.setVoice(voice);
+      } catch (_) {}
+      return;
+    }
 
     final currentGen = ++_generation;
     try {
@@ -461,7 +687,10 @@ class DeviceTtsAudioService implements AudioService {
     }
 
     final currentGen = ++_generation;
+    _pausedInPlace = false;
     _segments = nonEmpty;
+    _currentChunks = const [];
+    _currentChunkIndex = 0;
     final clampedIndex = startIndex.clamp(0, nonEmpty.length - 1);
 
     _state.value = _state.value.copyWith(
@@ -471,9 +700,10 @@ class DeviceTtsAudioService implements AudioService {
       currentSegmentIndex: clampedIndex,
       totalSegments: nonEmpty.length,
       languageTag: languageTag,
+      usingCloudVoice: _engine.isUsingCloudVoice,
       statusHeadline: 'Preparando voz natural...',
       statusDetail:
-          'Selecionando a melhor voz disponível em $languageTag no dispositivo.',
+          'Selecionando a melhor voz disponível em $languageTag.',
     );
 
     try {
@@ -538,41 +768,109 @@ class DeviceTtsAudioService implements AudioService {
     }
   }
 
-  Future<void> _speakCurrentSegment(int generation, String languageTag) async {
+  List<String> _prepareChunksForSegment(AudioSegment segment) {
+    final prepared = spokenText(segment.text);
+    final source = prepared.isEmpty ? segment.text : prepared;
+    final maxChars = (isWeb && !_engine.isUsingCloudVoice) ? 340 : 1800;
+    final chunks = splitForNaturalSpeech(source, maxChunkChars: maxChars);
+    return chunks.isEmpty ? [source] : chunks;
+  }
+
+  void _prefetchUpcoming(int segmentIndex, int chunkIndex) {
+    if (!_engine.isUsingCloudVoice) return;
+    if (chunkIndex + 1 < _currentChunks.length) {
+      _engine.prefetch(_currentChunks[chunkIndex + 1]);
+    } else if (segmentIndex + 1 < _segments.length) {
+      final nextChunks = _prepareChunksForSegment(_segments[segmentIndex + 1]);
+      if (nextChunks.isNotEmpty) {
+        _engine.prefetch(nextChunks.first);
+      }
+    }
+  }
+
+  String _playingDetail(String languageTag) {
+    final voiceLabel = _state.value.selectedVoice?.displayLabel;
+    final voicePrefix = voiceLabel != null ? 'Voz: $voiceLabel • ' : '';
+    final rateText = _formatRate(_state.value.speechRate);
+    if (_engine.isUsingCloudVoice) {
+      return '${voicePrefix}Velocidade $rateText • Idioma $languageTag.';
+    }
+    return '${voicePrefix}Velocidade $rateText • '
+        'Idioma $languageTag. Pausar interrompe o trecho atual; retomar '
+        'recomeça do início deste trecho.';
+  }
+
+  Future<void> _speakCurrentSegment(
+    int generation,
+    String languageTag, {
+    int chunkIndex = 0,
+  }) async {
     if (generation != _generation) return;
     final index = _state.value.currentSegmentIndex;
     if (index < 0 || index >= _segments.length) return;
 
     final segment = _segments[index];
-    final voiceLabel = _state.value.selectedVoice?.displayLabel;
-    final voicePrefix = voiceLabel != null ? 'Voz: $voiceLabel • ' : '';
+    _currentChunks = _prepareChunksForSegment(segment);
+    _currentChunkIndex = chunkIndex.clamp(0, _currentChunks.length - 1);
+    _pausedInPlace = false;
 
     _state.value = _state.value.copyWith(
       status: AudioPlaybackStatus.playing,
       languageTag: languageTag,
+      usingCloudVoice: _engine.isUsingCloudVoice,
+      supportsMidSentencePause: _engine.isUsingCloudVoice,
       statusHeadline:
           'Lendo trecho ${index + 1} de ${_segments.length} (${segment.label})',
-      statusDetail:
-          '${voicePrefix}Velocidade ${_formatRate(_state.value.speechRate)} • '
-          'Idioma $languageTag. Pausar interrompe o trecho atual; retomar '
-          'recomeça do início deste trecho.',
+      statusDetail: _playingDetail(languageTag),
     );
 
-    final prepared = spokenText(segment.text);
-    await _engine.speak(prepared.isEmpty ? segment.text : prepared);
+    _prefetchUpcoming(index, _currentChunkIndex);
+    await _engine.speak(_currentChunks[_currentChunkIndex]);
+
+    // Se a nuvem falhou dentro de speak() e acionou fallback local, garante
+    // que o estado reflita o motor ativo atual.
+    if (generation == _generation &&
+        _state.value.status == AudioPlaybackStatus.playing &&
+        _state.value.usingCloudVoice != _engine.isUsingCloudVoice) {
+      _state.value = _state.value.copyWith(
+        usingCloudVoice: _engine.isUsingCloudVoice,
+        supportsMidSentencePause: _engine.isUsingCloudVoice,
+        statusDetail: _playingDetail(languageTag),
+      );
+    }
+  }
+
+  Future<void> _speakNextChunk(int generation) async {
+    if (generation != _generation) return;
+    final index = _state.value.currentSegmentIndex;
+    if (_currentChunkIndex < 0 || _currentChunkIndex >= _currentChunks.length) {
+      return;
+    }
+    _prefetchUpcoming(index, _currentChunkIndex);
+    await _engine.speak(_currentChunks[_currentChunkIndex]);
   }
 
   void _handleSegmentCompleted() {
     if (_state.value.status != AudioPlaybackStatus.playing) return;
+    if (_currentChunkIndex + 1 < _currentChunks.length) {
+      final activeGeneration = _generation;
+      _currentChunkIndex++;
+      _speakNextChunk(activeGeneration);
+      return;
+    }
     final nextIndex = _state.value.currentSegmentIndex + 1;
     if (nextIndex < _segments.length) {
       final activeGeneration = _generation;
       _state.value = _state.value.copyWith(currentSegmentIndex: nextIndex);
       _speakCurrentSegment(activeGeneration, _state.value.languageTag);
     } else {
+      _currentChunks = const [];
+      _currentChunkIndex = 0;
+      _pausedInPlace = false;
       _state.value = _state.value.copyWith(
         status: AudioPlaybackStatus.idle,
         currentSegmentIndex: 0,
+        supportsMidSentencePause: false,
         statusHeadline: 'Leitura concluída',
         statusDetail:
             'Todos os trechos foram lidos. Toque em Ouvir para escutar '
@@ -584,22 +882,47 @@ class DeviceTtsAudioService implements AudioService {
   @override
   Future<void> pause() async {
     if (_state.value.status != AudioPlaybackStatus.playing) return;
+
+    var pausedInPlace = false;
+    try {
+      pausedInPlace = await _engine.pause();
+    } catch (_) {
+      pausedInPlace = false;
+    }
+
+    final index = _state.value.currentSegmentIndex;
+    final total = _segments.length;
+    final label = (index >= 0 && index < total) ? _segments[index].label : '';
+    final headline =
+        'Pausado no trecho ${index + 1} de $total${label.isEmpty ? '' : ' ($label)'}';
+
+    if (pausedInPlace) {
+      _pausedInPlace = true;
+      _state.value = _state.value.copyWith(
+        status: AudioPlaybackStatus.paused,
+        supportsMidSentencePause: true,
+        usingCloudVoice: _engine.isUsingCloudVoice,
+        statusHeadline: headline,
+        statusDetail: 'Toque em Retomar para continuar exatamente de onde parou.',
+      );
+      return;
+    }
+
+    _pausedInPlace = false;
     _generation++;
     try {
       await _engine.stop();
     } catch (_) {
       // Mesmo se stop falhar, refletimos o estado pausado com segurança.
     }
-    final index = _state.value.currentSegmentIndex;
-    final total = _segments.length;
-    final label = (index >= 0 && index < total) ? _segments[index].label : '';
     _state.value = _state.value.copyWith(
       status: AudioPlaybackStatus.paused,
-      statusHeadline:
-          'Pausado no trecho ${index + 1} de $total${label.isEmpty ? '' : ' ($label)'}',
+      supportsMidSentencePause: false,
+      usingCloudVoice: _engine.isUsingCloudVoice,
+      statusHeadline: headline,
       statusDetail:
-          'No Android, a pausa interrompe o trecho atual. Toque em Retomar '
-          'para continuar do início deste trecho.',
+          'Neste motor de voz, a pausa interrompe o trecho atual. Toque em '
+          'Retomar para continuar do início deste trecho.',
     );
   }
 
@@ -610,6 +933,29 @@ class DeviceTtsAudioService implements AudioService {
     final contentId = _state.value.contentId;
     final title = _state.value.contentTitle;
     if (contentId == null || title == null) return;
+
+    if (_pausedInPlace) {
+      try {
+        final resumed = await _engine.resume();
+        if (resumed) {
+          _pausedInPlace = false;
+          final index = _state.value.currentSegmentIndex;
+          final segment = _segments[index];
+          _state.value = _state.value.copyWith(
+            status: AudioPlaybackStatus.playing,
+            usingCloudVoice: _engine.isUsingCloudVoice,
+            supportsMidSentencePause: _engine.isUsingCloudVoice,
+            statusHeadline:
+                'Lendo trecho ${index + 1} de ${_segments.length} (${segment.label})',
+            statusDetail: _playingDetail(_state.value.languageTag),
+          );
+          return;
+        }
+      } catch (_) {
+        // Caso a retomada no ponto exato falhe, reinicia o trecho abaixo.
+      }
+      _pausedInPlace = false;
+    }
 
     final currentGen = ++_generation;
     try {
@@ -624,7 +970,7 @@ class DeviceTtsAudioService implements AudioService {
       _state.value = _state.value.copyWith(
         status: AudioPlaybackStatus.error,
         statusHeadline: 'Não foi possível retomar a leitura',
-        statusDetail: 'Erro ao retomar o TTS local: $error',
+        statusDetail: 'Erro ao retomar o TTS: $error',
       );
     }
   }
@@ -632,15 +978,19 @@ class DeviceTtsAudioService implements AudioService {
   @override
   Future<void> stop() async {
     _generation++;
+    _pausedInPlace = false;
     try {
       await _engine.stop();
     } catch (_) {
       // Ignora falhas ao parar quando o motor não estava falando.
     }
     _segments = const [];
+    _currentChunks = const [];
+    _currentChunkIndex = 0;
     _state.value = AudioPlaybackState.initial(
       speechRate: _state.value.speechRate,
       languageTag: _state.value.languageTag,
+      usingCloudVoice: _engine.isUsingCloudVoice,
       availableVoices: _state.value.availableVoices,
       selectedVoice: _state.value.selectedVoice,
     );
@@ -663,11 +1013,14 @@ class DeviceTtsAudioService implements AudioService {
   Future<void> _jumpToSegment(int targetIndex) async {
     final wasPlaying = _state.value.status == AudioPlaybackStatus.playing;
     final currentGen = ++_generation;
+    _pausedInPlace = false;
     try {
       await _engine.stop();
     } catch (_) {
       // Prossegue para o segmento solicitado.
     }
+    _currentChunks = const [];
+    _currentChunkIndex = 0;
     _state.value = _state.value.copyWith(currentSegmentIndex: targetIndex);
     if (wasPlaying) {
       await _speakCurrentSegment(currentGen, _state.value.languageTag);
@@ -684,9 +1037,23 @@ class DeviceTtsAudioService implements AudioService {
   Future<void> setSpeechRate(double rate) async {
     final clamped = rate.clamp(0.75, 2.0).toDouble();
     final wasPlaying = _state.value.status == AudioPlaybackStatus.playing;
+    final wasPausedInPlace =
+        _state.value.status == AudioPlaybackStatus.paused && _pausedInPlace;
     _state.value = _state.value.copyWith(speechRate: clamped);
 
-    if (!wasPlaying) return;
+    if (wasPausedInPlace) {
+      _pausedInPlace = false;
+      try {
+        await _engine.stop();
+      } catch (_) {}
+    }
+
+    if (!wasPlaying) {
+      try {
+        await _engine.setSpeechRate(_toPluginSpeechRate(clamped));
+      } catch (_) {}
+      return;
+    }
 
     final currentGen = ++_generation;
     try {
@@ -712,7 +1079,9 @@ class DeviceTtsAudioService implements AudioService {
   @override
   void dispose() {
     _generation++;
+    _pausedInPlace = false;
     _engine.stop();
+    _engine.dispose();
     _state.dispose();
   }
 }

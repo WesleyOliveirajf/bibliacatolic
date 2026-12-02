@@ -3,9 +3,12 @@ import 'dart:typed_data';
 import 'package:estudo_biblico/app/app.dart';
 import 'package:estudo_biblico/data/audio/ambient_audio_service.dart';
 import 'package:estudo_biblico/data/audio/ambient_sound_synthesizer.dart';
+import 'package:estudo_biblico/data/audio/device_tts_audio_service.dart';
 import 'package:estudo_biblico/data/sources/local_repositories.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'fake_tts_engine.dart';
 
 class FakeAmbientAudioPlayer implements AmbientAudioPlayer {
   AmbientSound? activeSound;
@@ -133,6 +136,30 @@ void main() {
       await controller.selectSound(AmbientSound.rain);
       expect(controller.sound, AmbientSound.off);
       expect(controller.errorMessage, isNotNull);
+    });
+
+    test('setDucked atenua volume efetivo no player sem alterar volumePercent', () async {
+      final player = FakeAmbientAudioPlayer();
+      final controller = AmbientAudioController(
+        player: player,
+        initialVolume: 0.40,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.selectSound(AmbientSound.rain);
+      expect(player.lastVolume, closeTo(0.40, 0.001));
+
+      await controller.setDucked(true);
+      expect(controller.isDucked, isTrue);
+      expect(controller.volumePercent, 40);
+      expect(
+        player.lastVolume,
+        closeTo(0.40 * AmbientAudioController.duckFactor, 0.001),
+      );
+
+      await controller.setDucked(false);
+      expect(controller.isDucked, isFalse);
+      expect(player.lastVolume, closeTo(0.40, 0.001));
     });
   });
 
@@ -274,6 +301,73 @@ void main() {
         await tester.tap(find.byKey(const Key('floating_ambient_sound_stop')));
         await tester.pumpAndSettle();
         expect(ambient.sound, AmbientSound.off);
+      },
+    );
+
+    testWidgets(
+      'mini-player global controla leitura em Orações e atenua som ambiente automaticamente',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final ambientPlayer = FakeAmbientAudioPlayer();
+        final ambient = AmbientAudioController(
+          player: ambientPlayer,
+          initialVolume: 0.40,
+        );
+        addTearDown(ambient.dispose);
+
+        final ttsEngine = FakeTtsEngine();
+        final audioService = DeviceTtsAudioService(engine: ttsEngine);
+
+        await ambient.selectSound(AmbientSound.rain);
+
+        await tester.pumpWidget(
+          EstudoBiblicoApp(
+            dependencies: AppDependencies.localDemo(audioService: audioService),
+            ambientAudioController: ambient,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('global_audio_mini_player')), findsNothing);
+
+        // Abre Orações -> Pai-Nosso e inicia leitura em voz alta.
+        await tester.tap(find.text('Orações'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('prayer_pai-nosso')));
+        await tester.pumpAndSettle();
+
+        final listenButton = find.byKey(const Key('audio_listen_button'));
+        expect(listenButton, findsOneWidget);
+        await tester.tap(listenButton);
+        await tester.pumpAndSettle();
+
+        expect(ttsEngine.spokenTexts.single, contains('Pai nosso'));
+        expect(ambient.isDucked, isTrue);
+        expect(
+          ambientPlayer.lastVolume,
+          closeTo(0.40 * AmbientAudioController.duckFactor, 0.001),
+        );
+
+        // Volta para a lista de orações; o mini-player global segue visível.
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('global_audio_mini_player')),
+          findsOneWidget,
+        );
+
+        // Pausa pelo mini-player -> som ambiente volta ao volume normal.
+        await tester.tap(find.byKey(const Key('mini_audio_pause_button')));
+        await tester.pumpAndSettle();
+        expect(ambient.isDucked, isFalse);
+        expect(ambientPlayer.lastVolume, closeTo(0.40, 0.001));
+
+        // Para pelo mini-player -> mini-player desaparece.
+        await tester.tap(find.byKey(const Key('mini_audio_stop_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('global_audio_mini_player')), findsNothing);
       },
     );
   });

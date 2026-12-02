@@ -30,18 +30,29 @@ class AppSettingsController extends ChangeNotifier {
     AppThemeChoice initialThemeChoice = AppThemeChoice.light,
     AppBackgroundStyle initialBackgroundStyle = AppBackgroundStyle.sacredImage,
     double initialSpeechRate = AudioPlaybackState.defaultSpeechRate,
+    String? initialPreferredVoiceId,
     Set<String> initialCompletedStudyLessons = const {},
     this.persist = false,
   }) : _fontSize = initialFontSize.clamp(minFontSize, maxFontSize),
        _themeChoice = initialThemeChoice,
        _backgroundStyle = initialBackgroundStyle,
        _speechRate = initialSpeechRate.clamp(minSpeechRate, maxSpeechRate),
+       _preferredVoiceId =
+           (initialPreferredVoiceId == null ||
+               initialPreferredVoiceId.trim().isEmpty)
+           ? null
+           : initialPreferredVoiceId.trim(),
        _completedStudyLessons = Set<String>.from(initialCompletedStudyLessons);
 
   factory AppSettingsController.fromSaved() {
     final savedTheme = readLocalPref(_themePrefKey);
     final savedBg = readLocalPref(_backgroundPrefKey);
     final savedLessons = readLocalPref(_completedLessonsPrefKey);
+    final savedSpeechRate = readLocalPref(_speechRatePrefKey);
+    final savedVoiceId = readLocalPref(_voiceIdPrefKey);
+    final parsedRate = savedSpeechRate != null
+        ? double.tryParse(savedSpeechRate)
+        : null;
     final themeChoice = AppThemeChoice.values.firstWhere(
       (c) => c.name == savedTheme,
       orElse: () => AppThemeChoice.light,
@@ -60,6 +71,8 @@ class AppSettingsController extends ChangeNotifier {
     return AppSettingsController(
       initialThemeChoice: themeChoice,
       initialBackgroundStyle: backgroundStyle,
+      initialSpeechRate: parsedRate ?? AudioPlaybackState.defaultSpeechRate,
+      initialPreferredVoiceId: savedVoiceId,
       initialCompletedStudyLessons: completedLessons,
       persist: true,
     );
@@ -68,6 +81,8 @@ class AppSettingsController extends ChangeNotifier {
   static const _themePrefKey = 'estudo_biblico_theme_choice';
   static const _backgroundPrefKey = 'estudo_biblico_background_style';
   static const _completedLessonsPrefKey = 'estudo_biblico_completed_lessons';
+  static const _speechRatePrefKey = 'estudo_biblico_speech_rate';
+  static const _voiceIdPrefKey = 'estudo_biblico_voice_id';
 
   final bool persist;
 
@@ -84,6 +99,7 @@ class AppSettingsController extends ChangeNotifier {
   AppThemeChoice _themeChoice;
   AppBackgroundStyle _backgroundStyle;
   double _speechRate;
+  String? _preferredVoiceId;
   final Set<String> _favoriteCicSections = {};
   final Set<int> _favoriteCatechismEntries = {};
   final Set<String> _completedStudyLessons;
@@ -93,6 +109,7 @@ class AppSettingsController extends ChangeNotifier {
   bool get isDarkTheme => _themeChoice == AppThemeChoice.dark;
   AppBackgroundStyle get backgroundStyle => _backgroundStyle;
   double get speechRate => _speechRate;
+  String? get preferredVoiceId => _preferredVoiceId;
   Set<String> get favoriteCicSections => Set.unmodifiable(_favoriteCicSections);
   Set<int> get favoriteCatechismEntries =>
       Set.unmodifiable(_favoriteCatechismEntries);
@@ -188,6 +205,21 @@ class AppSettingsController extends ChangeNotifier {
     final clamped = rate.clamp(minSpeechRate, maxSpeechRate).toDouble();
     if (clamped == _speechRate) return;
     _speechRate = clamped;
+    if (persist) {
+      writeLocalPref(_speechRatePrefKey, clamped.toStringAsFixed(2));
+    }
+    notifyListeners();
+  }
+
+  void setPreferredVoiceId(String? voiceId) {
+    final normalized = (voiceId == null || voiceId.trim().isEmpty)
+        ? null
+        : voiceId.trim();
+    if (normalized == _preferredVoiceId) return;
+    _preferredVoiceId = normalized;
+    if (persist) {
+      writeLocalPref(_voiceIdPrefKey, normalized ?? '');
+    }
     notifyListeners();
   }
 }

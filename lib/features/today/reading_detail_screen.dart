@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_settings.dart';
 import '../../app/app_theme.dart';
 import '../../data/audio/audio_service.dart';
-import '../../data/audio/spoken_text.dart';
 import '../../data/models/liturgy_models.dart';
 import '../../shared/widgets/audio_control_card.dart';
 import '../../shared/widgets/demo_banner.dart';
@@ -34,7 +33,7 @@ class ReadingDetailScreen extends StatelessWidget {
         AudioSegment(
           id: '${reading.id}_p$i',
           label: 'Parágrafo ${i + 1}',
-          text: spokenText(reading.paragraphs[i]),
+          text: reading.paragraphs[i],
         ),
     ];
   }

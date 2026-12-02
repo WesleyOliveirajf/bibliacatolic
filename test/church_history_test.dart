@@ -23,6 +23,8 @@ void main() {
     await tester.pumpWidget(const EstudoBiblicoApp());
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('História'));
     await tester.pumpAndSettle();
     expect(find.text('História do catolicismo'), findsOneWidget);

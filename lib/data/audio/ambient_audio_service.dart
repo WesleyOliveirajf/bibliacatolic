@@ -141,17 +141,24 @@ class AmbientAudioController extends ChangeNotifier {
   /// Volume inicial bem baixo (18%) para fundo sutil.
   static const double defaultVolume = 0.18;
 
+  /// Fator de atenuação automática quando a leitura em voz alta está ativa.
+  static const double duckFactor = 0.35;
+
   final AmbientAudioPlayer _player;
   final bool persist;
 
   AmbientSound _sound = AmbientSound.off;
   double _volume;
+  bool _ducked = false;
   String? _errorMessage;
   int _operationToken = 0;
   bool _disposed = false;
 
   AmbientSound get sound => _sound;
   double get volume => _volume;
+  bool get isDucked => _ducked;
+  double get effectiveVolume =>
+      (_volume * (_ducked ? duckFactor : 1.0)).clamp(minVolume, maxVolume).toDouble();
   int get volumePercent => (_volume * 100).round();
   bool get isPlaying => _sound != AmbientSound.off;
   String? get errorMessage => _errorMessage;
@@ -169,7 +176,7 @@ class AmbientAudioController extends ChangeNotifier {
       if (next == AmbientSound.off) {
         await _player.stop();
       } else {
-        await _player.playLoop(next, volume: _volume);
+        await _player.playLoop(next, volume: effectiveVolume);
       }
     } catch (_) {
       if (_disposed || token != _operationToken) return;
@@ -189,6 +196,18 @@ class AmbientAudioController extends ChangeNotifier {
 
   Future<void> stop() => selectSound(AmbientSound.off);
 
+  Future<void> setDucked(bool ducked) async {
+    if (_disposed || _ducked == ducked) return;
+    _ducked = ducked;
+    if (isPlaying) {
+      try {
+        await _player.setVolume(effectiveVolume);
+      } catch (_) {
+        // Mantém o estado de atenuação mesmo se o player falhar.
+      }
+    }
+  }
+
   Future<void> setVolume(double value) async {
     if (_disposed) return;
     final clamped = value.clamp(minVolume, maxVolume).toDouble();
@@ -201,7 +220,7 @@ class AmbientAudioController extends ChangeNotifier {
 
     if (isPlaying) {
       try {
-        await _player.setVolume(clamped);
+        await _player.setVolume(effectiveVolume);
       } catch (_) {
         // Mantém o volume atualizado no estado mesmo se o player falhar.
       }

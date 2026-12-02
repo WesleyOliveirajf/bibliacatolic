@@ -75,6 +75,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Papas'));
     await tester.pumpAndSettle();
     expect(find.text('História dos papas'), findsOneWidget);

@@ -9,7 +9,7 @@ import 'ambient_audio_service.dart';
 class AmbientSoundSynthesizer {
   const AmbientSoundSynthesizer._();
 
-  static const int sampleRate = 16000;
+  static const int sampleRate = 22050;
   static const int durationSeconds = 10;
   static const int overlapSeconds = 2;
   static const int _nSamples = sampleRate * durationSeconds;
@@ -197,19 +197,88 @@ class AmbientSoundSynthesizer {
       partials.add(((k + 1) * baseHz, amp * 0.45, lfoC, lfoD, lfoP + 0.6, 1.3));
     }
 
+    // Pré-computa osciladores por rotação fasorial para evitar milhões de
+    // chamadas a `math.sin` na primeira geração da trilha de meditação.
+    final count = partials.length;
+    final pCos = Float64List(count);
+    final pSin = Float64List(count);
+    final pRe = Float64List(count);
+    final pIm = Float64List(count);
+    final pAmp = Float64List(count);
+
+    final lCos = Float64List(count);
+    final lSin = Float64List(count);
+    final lRe = Float64List(count);
+    final lIm = Float64List(count);
+    final lBase = Float64List(count);
+    final lHalfD = Float64List(count);
+
+    for (var j = 0; j < count; j++) {
+      final (freq, amp, lfoC, lfoD, lfoP, ph) = partials[j];
+      final w = twoPi * freq / sampleRate;
+      pCos[j] = math.cos(w);
+      pSin[j] = math.sin(w);
+      pRe[j] = math.cos(ph);
+      pIm[j] = math.sin(ph);
+      pAmp[j] = amp;
+
+      final lw = twoPi * lfoC * baseHz / sampleRate;
+      lCos[j] = math.cos(lw);
+      lSin[j] = math.sin(lw);
+      lRe[j] = math.cos(lfoP);
+      lIm[j] = math.sin(lfoP);
+      lBase[j] = 1.0 - lfoD * 0.5;
+      lHalfD[j] = lfoD * 0.5;
+    }
+
+    final bCos = math.cos(twoPi * baseHz / sampleRate);
+    final bSin = math.sin(twoPi * baseHz / sampleRate);
+    var bRe = 1.0;
+    var bIm = 0.0;
+
     final buf = Float64List(_nSamples);
     for (var i = 0; i < _nSamples; i++) {
-      final t = i / sampleRate;
-      final breath = 0.86 + 0.14 * math.sin(twoPi * baseHz * t);
+      final breath = 0.86 + 0.14 * bIm;
       var val = 0.0;
-      for (final (freq, amp, lfoC, lfoD, lfoP, ph) in partials) {
-        final lfo =
-            1.0 -
-            lfoD * 0.5 +
-            lfoD * 0.5 * math.sin(twoPi * lfoC * baseHz * t + lfoP);
-        val += math.sin(twoPi * freq * t + ph) * amp * lfo;
+      for (var j = 0; j < count; j++) {
+        final lfo = lBase[j] + lHalfD[j] * lIm[j];
+        val += pIm[j] * pAmp[j] * lfo;
+
+        final pr = pRe[j];
+        final pi = pIm[j];
+        pRe[j] = pr * pCos[j] - pi * pSin[j];
+        pIm[j] = pi * pCos[j] + pr * pSin[j];
+
+        final lr = lRe[j];
+        final li = lIm[j];
+        lRe[j] = lr * lCos[j] - li * lSin[j];
+        lIm[j] = li * lCos[j] + lr * lSin[j];
       }
       buf[i] = val * breath;
+
+      final nextBRe = bRe * bCos - bIm * bSin;
+      bIm = bIm * bCos + bRe * bSin;
+      bRe = nextBRe;
+
+      if ((i & 4095) == 4095) {
+        final bm = math.sqrt(bRe * bRe + bIm * bIm);
+        if (bm > 0) {
+          bRe /= bm;
+          bIm /= bm;
+        }
+        for (var j = 0; j < count; j++) {
+          final pm = math.sqrt(pRe[j] * pRe[j] + pIm[j] * pIm[j]);
+          if (pm > 0) {
+            pRe[j] /= pm;
+            pIm[j] /= pm;
+          }
+          final lm = math.sqrt(lRe[j] * lRe[j] + lIm[j] * lIm[j]);
+          if (lm > 0) {
+            lRe[j] /= lm;
+            lIm[j] /= lm;
+          }
+        }
+      }
     }
 
     return buf;
