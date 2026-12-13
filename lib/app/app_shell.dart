@@ -17,6 +17,7 @@ import '../features/today/today_screen.dart';
 import '../shared/widgets/ambient_sound_controls.dart';
 import '../shared/widgets/liturgical_style.dart';
 import '../shared/widgets/site_backdrop.dart';
+import '../shared/widgets/study_assistant_button.dart';
 import 'app_settings.dart';
 import 'app_theme.dart';
 
@@ -254,6 +255,11 @@ class _AppShellState extends State<AppShell> {
       builder: (context, constraints) {
         final mobile = constraints.maxWidth < AppShell.mobileBreakpoint;
         return Scaffold(
+          floatingActionButton: StudyAssistantButton(
+            key: const Key('study_assistant_button'),
+            onPressed: _openStudyChat,
+          ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           bottomNavigationBar: mobile
               ? NavigationBar(
                   key: const Key('mobile_navigation'),
@@ -291,7 +297,6 @@ class _AppShellState extends State<AppShell> {
                       ? _MobileHeader(
                           onHome: () => _selectSection(0),
                           onSearch: _openSearch,
-                          onStudyChat: _openStudyChat,
                           onSettings: _openSettings,
                         )
                       : _SiteHeader(
@@ -304,7 +309,6 @@ class _AppShellState extends State<AppShell> {
                           onSelectTheme: widget.settings.setThemeChoice,
                           onAmbientSound: _openAmbientSound,
                           onSearch: _openSearch,
-                          onStudyChat: _openStudyChat,
                           onSettings: _openSettings,
                         ),
                 ),
@@ -349,13 +353,11 @@ class _MobileHeader extends StatelessWidget {
   const _MobileHeader({
     required this.onHome,
     required this.onSearch,
-    required this.onStudyChat,
     required this.onSettings,
   });
 
   final VoidCallback onHome;
   final VoidCallback onSearch;
-  final VoidCallback onStudyChat;
   final VoidCallback onSettings;
 
   @override
@@ -378,11 +380,6 @@ class _MobileHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            IconButton(
-              tooltip: 'Assistente de estudos',
-              onPressed: onStudyChat,
-              icon: const Icon(Icons.chat_outlined),
-            ),
             IconButton(
               key: const Key('top_search_button'),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -415,7 +412,6 @@ class _SiteHeader extends StatelessWidget {
     required this.onSelectTheme,
     required this.onAmbientSound,
     required this.onSearch,
-    required this.onStudyChat,
     required this.onSettings,
   });
 
@@ -428,7 +424,6 @@ class _SiteHeader extends StatelessWidget {
   final ValueChanged<AppThemeChoice> onSelectTheme;
   final VoidCallback onAmbientSound;
   final VoidCallback onSearch;
-  final VoidCallback onStudyChat;
   final VoidCallback onSettings;
 
   @override
@@ -527,11 +522,6 @@ class _SiteHeader extends StatelessWidget {
                   final actions = Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
-                        tooltip: 'Assistente de estudos',
-                        onPressed: onStudyChat,
-                        icon: const Icon(Icons.chat_outlined),
-                      ),
                       _SearchActionButton(
                         key: const Key('top_search_button'),
                         wide: wide,
