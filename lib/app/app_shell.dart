@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:ui' show SemanticsRole;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/audio/ambient_audio_service.dart';
@@ -261,31 +263,33 @@ class _AppShellState extends State<AppShell> {
           ),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           bottomNavigationBar: mobile
-              ? NavigationBar(
-                  key: const Key('mobile_navigation'),
-                  selectedIndex: _currentIndex < 4 ? _currentIndex : 4,
-                  labelTextStyle: const WidgetStatePropertyAll(
-                    TextStyle(fontSize: 12, overflow: TextOverflow.ellipsis),
-                  ),
-                  onDestinationSelected: (index) {
-                    if (index == 4) {
-                      _openMobileMore();
-                    } else {
-                      _selectSection(index);
-                    }
-                  },
-                  destinations: [
-                    for (final section in _sections.take(4))
-                      NavigationDestination(
-                        icon: Icon(section.icon),
-                        selectedIcon: Icon(section.selectedIcon),
-                        label: section.label,
-                      ),
-                    const NavigationDestination(
-                      icon: Icon(Icons.more_horiz_rounded),
-                      label: 'Mais',
+              ? _NavigationLandmark(
+                  child: NavigationBar(
+                    key: const Key('mobile_navigation'),
+                    selectedIndex: _currentIndex < 4 ? _currentIndex : 4,
+                    labelTextStyle: const WidgetStatePropertyAll(
+                      TextStyle(fontSize: 12, overflow: TextOverflow.ellipsis),
                     ),
-                  ],
+                    onDestinationSelected: (index) {
+                      if (index == 4) {
+                        _openMobileMore();
+                      } else {
+                        _selectSection(index);
+                      }
+                    },
+                    destinations: [
+                      for (final section in _sections.take(4))
+                        NavigationDestination(
+                          icon: Icon(section.icon),
+                          selectedIcon: Icon(section.selectedIcon),
+                          label: section.label,
+                        ),
+                      const NavigationDestination(
+                        icon: Icon(Icons.more_horiz_rounded),
+                        label: 'Mais',
+                      ),
+                    ],
+                  ),
                 )
               : null,
           body: SafeArea(
@@ -313,30 +317,36 @@ class _AppShellState extends State<AppShell> {
                         ),
                 ),
                 Expanded(
-                  child: SiteBackdrop(
-                    child: IndexedStack(
-                      index: _currentIndex,
-                      sizing: StackFit.expand,
-                      children: [
-                        for (var index = 0; index < _sections.length; index++)
-                          ExcludeFocus(
-                            excluding: index != _currentIndex,
-                            child: RepaintBoundary(
-                              child: Center(
-                                child: SizedBox(
-                                  width:
-                                      index == 0 ||
-                                          index == _popesIndex ||
-                                          index == _patristicsIndex
-                                      ? 1240
-                                      : 1020,
-                                  height: double.infinity,
-                                  child: buildPage(index),
+                  child: Semantics(
+                    role: SemanticsRole.main,
+                    container: true,
+                    explicitChildNodes: true,
+                    label: _sections[_currentIndex].label,
+                    child: SiteBackdrop(
+                      child: IndexedStack(
+                        index: _currentIndex,
+                        sizing: StackFit.expand,
+                        children: [
+                          for (var index = 0; index < _sections.length; index++)
+                            ExcludeFocus(
+                              excluding: index != _currentIndex,
+                              child: RepaintBoundary(
+                                child: Center(
+                                  child: SizedBox(
+                                    width:
+                                        index == 0 ||
+                                            index == _popesIndex ||
+                                            index == _patristicsIndex
+                                        ? 1240
+                                        : 1020,
+                                    height: double.infinity,
+                                    child: buildPage(index),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -516,7 +526,9 @@ class _SiteHeader extends StatelessWidget {
 
                   final mobileNav = Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Wrap(spacing: 5, runSpacing: 5, children: navTabs),
+                    child: _NavigationLandmark(
+                      child: Wrap(spacing: 5, runSpacing: 5, children: navTabs),
+                    ),
                   );
 
                   final actions = Row(
@@ -576,7 +588,9 @@ class _SiteHeader extends StatelessWidget {
                                   child: Center(
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
-                                      child: desktopNav,
+                                      child: _NavigationLandmark(
+                                        child: desktopNav,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -595,7 +609,7 @@ class _SiteHeader extends StatelessWidget {
                             child: Center(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
-                                child: desktopNav,
+                                child: _NavigationLandmark(child: desktopNav),
                               ),
                             ),
                           ),
@@ -1172,4 +1186,20 @@ class _SettingsActionButton extends StatelessWidget {
       icon: const Icon(Icons.tune_rounded, size: 20),
     );
   }
+}
+
+/// Vira `<nav>` na web e permite ao leitor de tela saltar direto para o menu.
+class _NavigationLandmark extends StatelessWidget {
+  const _NavigationLandmark({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    role: SemanticsRole.navigation,
+    container: true,
+    explicitChildNodes: true,
+    label: 'Navegação principal',
+    child: child,
+  );
 }

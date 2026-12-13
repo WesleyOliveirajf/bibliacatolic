@@ -351,7 +351,7 @@ void main() {
         );
 
         // Volta para a lista de orações; o mini-player global segue visível.
-        await tester.pageBack();
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('global_audio_mini_player')),

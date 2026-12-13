@@ -335,6 +335,7 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget _pageHeading(BuildContext context) {
     return Semantics(
       header: true,
+      headingLevel: 1,
       child: Text(
         'Liturgia de hoje',
         style: Theme.of(context).textTheme.headlineLarge,

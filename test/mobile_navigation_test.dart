@@ -160,12 +160,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SearchScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('top_settings_button')));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -229,7 +229,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(dock, findsNothing);
       expect(player.activeSound, isNull);
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(tester.state(find.byType(AppShell)), same(shellState));
       expect(tester.takeException(), isNull);

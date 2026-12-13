@@ -246,7 +246,7 @@ void main() {
       hasLength(1),
     );
 
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await select('passage_chapter_John', '4');
     await tester.ensureVisible(open);

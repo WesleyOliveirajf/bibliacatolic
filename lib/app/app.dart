@@ -8,6 +8,7 @@ import '../shared/widgets/ambient_sound_controls.dart';
 import 'app_settings.dart';
 import 'app_shell.dart';
 import 'app_theme.dart';
+import 'pt_br_material_localizations.dart';
 
 class EstudoBiblicoApp extends StatefulWidget {
   const EstudoBiblicoApp({
@@ -97,6 +98,7 @@ class _EstudoBiblicoAppState extends State<EstudoBiblicoApp> {
             title: 'Estudo Bíblico',
             debugShowCheckedModeBanner: false,
             scrollBehavior: const _AppScrollBehavior(),
+            localizationsDelegates: const [PtBrMaterialLocalizations.delegate],
             theme: AppTheme.build(_settings.themeChoice),
             builder: (context, child) {
               return LayoutBuilder(

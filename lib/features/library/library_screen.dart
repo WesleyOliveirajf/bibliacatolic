@@ -771,18 +771,12 @@ class _StudyCenterCompactBanner extends StatelessWidget {
                     FilledButton.icon(
                       key: const Key('study_hero_start_button'),
                       onPressed: onOpenFirstTrack,
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
                       icon: const Icon(Icons.play_arrow_rounded, size: 16),
                       label: const Text('Trilhas guiadas (3)'),
                     ),
                     FilledButton.tonalIcon(
                       key: const Key('study_open_glossary_button'),
                       onPressed: onOpenGlossary,
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
                       icon: const Icon(Icons.menu_book_outlined, size: 16),
                       label: Text(
                         'Dicionário (${StudyCenterCatalog.glossary.length})',
@@ -791,9 +785,6 @@ class _StudyCenterCompactBanner extends StatelessWidget {
                     FilledButton.tonalIcon(
                       key: const Key('study_open_faq_button'),
                       onPressed: onOpenFaq,
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
                       icon: const Icon(Icons.quiz_outlined, size: 16),
                       label: Text(
                         'Perguntas da Fé (${StudyCenterCatalog.faqs.length})',
