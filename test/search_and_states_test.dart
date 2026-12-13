@@ -42,7 +42,10 @@ class _StubBibleRepository implements BibleRepository {
   }) async => throw UnimplementedError();
 
   @override
-  Future<List<BibleVerseHit>> searchVerses(String query) async => const [];
+  Future<List<BibleVerseHit>> searchVerses(
+    String query, {
+    String? editionId,
+  }) async => const [];
 }
 
 class _StubLibraryRepository implements LibraryRepository {
@@ -217,34 +220,33 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Botão no topo e Ajustes alternam entre tema claro e escuro',
-    (tester) async {
-      await tester.pumpWidget(const EstudoBiblicoApp());
-      await tester.pumpAndSettle();
+  testWidgets('Botão no topo e Ajustes alternam entre tema claro e escuro', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const EstudoBiblicoApp());
+    await tester.pumpAndSettle();
 
-      MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
-      expect(app().theme?.brightness, Brightness.light);
+    MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app().theme?.brightness, Brightness.light);
 
-      await tester.tap(find.byKey(const Key('top_theme_toggle_button')));
-      await tester.pumpAndSettle();
-      expect(app().theme?.brightness, Brightness.dark);
+    await tester.tap(find.byKey(const Key('top_theme_toggle_button')));
+    await tester.pumpAndSettle();
+    expect(app().theme?.brightness, Brightness.dark);
 
-      await tester.tap(find.byKey(const Key('top_theme_toggle_button')));
-      await tester.pumpAndSettle();
-      expect(app().theme?.brightness, Brightness.light);
+    await tester.tap(find.byKey(const Key('top_theme_toggle_button')));
+    await tester.pumpAndSettle();
+    expect(app().theme?.brightness, Brightness.light);
 
-      await tester.tap(find.byKey(const Key('top_settings_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('theme_choice_dark')));
-      await tester.pumpAndSettle();
-      expect(app().theme?.brightness, Brightness.dark);
+    await tester.tap(find.byKey(const Key('top_settings_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('theme_choice_dark')));
+    await tester.pumpAndSettle();
+    expect(app().theme?.brightness, Brightness.dark);
 
-      await tester.tap(find.byKey(const Key('theme_choice_light')));
-      await tester.pumpAndSettle();
-      expect(app().theme?.brightness, Brightness.light);
-    },
-  );
+    await tester.tap(find.byKey(const Key('theme_choice_light')));
+    await tester.pumpAndSettle();
+    expect(app().theme?.brightness, Brightness.light);
+  });
 
   testWidgets(
     'Passar o mouse sobre o botão de tema exibe Claro, Sépia e Escuro',

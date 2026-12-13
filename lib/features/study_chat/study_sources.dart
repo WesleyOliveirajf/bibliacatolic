@@ -7,9 +7,10 @@ import '../library/cic_guide_screen.dart';
 
 /// Busca inicial por referência ou palavras, sem gerar respostas com IA.
 class StudySources {
-  const StudySources(this.bible, {this.library});
+  const StudySources(this.bible, {this.library, this.editionId});
 
   final BibleRepository bible;
+  final String? editionId;
   final LibraryRepository? library;
 
   Future<StudySourceResult> search(String question) async {
@@ -31,7 +32,7 @@ class StudySources {
     final verses = <BibleVerseHit>[];
     final seen = <String>{};
     for (final query in queries.toSet()) {
-      for (final hit in await bible.searchVerses(query)) {
+      for (final hit in await bible.searchVerses(query, editionId: editionId)) {
         if (query != reference?.group(1)?.trim()) {
           final normalizedText = normalizeForSearch(hit.verse.text);
           final normalizedQuery = normalizeForSearch(query);

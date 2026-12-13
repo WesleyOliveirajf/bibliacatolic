@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/models/bible_models.dart';
 import '../../data/repositories/bible_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/sources/supabase_config.dart';
@@ -25,6 +26,32 @@ class _StudyChatScreenState extends State<StudyChatScreen> {
   final _question = TextEditingController();
   final _messages = <({bool user, String text})>[];
   bool _loading = false;
+  List<BibleEdition> _editions = [];
+  String? _editionId;
+  bool _loadingEditions = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEditions();
+  }
+
+  Future<void> _loadEditions() async {
+    try {
+      final catalog = await widget.bible.fetchCatalog();
+      if (!mounted) return;
+      final editions = catalog.editions
+          .where((edition) => edition.textAvailable)
+          .toList();
+      setState(() {
+        _editions = editions;
+        _editionId = editions.isEmpty ? null : editions.first.id;
+        _loadingEditions = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingEditions = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -34,7 +61,7 @@ class _StudyChatScreenState extends State<StudyChatScreen> {
 
   Future<void> _send() async {
     final question = _question.text.trim();
-    if (question.isEmpty || _loading) return;
+    if (question.isEmpty || _loading || _editionId == null) return;
     setState(() {
       _messages.add((user: true, text: question));
       _loading = true;
@@ -44,6 +71,7 @@ class _StudyChatScreenState extends State<StudyChatScreen> {
       final sources = await StudySources(
         widget.bible,
         library: widget.library,
+        editionId: _editionId,
       ).search(question);
       final response = await http
           .post(
@@ -146,8 +174,40 @@ class _StudyChatScreenState extends State<StudyChatScreen> {
             const Padding(
               padding: EdgeInsets.all(12),
               child: Text(
-                'As perguntas e os trechos encontrados são enviados ao serviço de IA. Confira as referências: a resposta pode conter erros. A Bíblia disponível tem 66 livros.',
+                'As perguntas e os trechos encontrados são enviados ao serviço de IA. Confira as referências: a resposta pode conter erros.',
               ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: _loadingEditions
+                  ? const LinearProgressIndicator()
+                  : _editions.isEmpty
+                  ? TextButton(
+                      onPressed: _loadEditions,
+                      child: const Text(
+                        'Não foi possível carregar as Bíblias. Tentar novamente',
+                      ),
+                    )
+                  : DropdownButtonFormField<String>(
+                      initialValue: _editionId,
+                      decoration: const InputDecoration(
+                        labelText: 'Bíblia para o assistente',
+                      ),
+                      items: [
+                        for (final edition in _editions)
+                          DropdownMenuItem(
+                            value: edition.id,
+                            child: Text(
+                              edition.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: _loading
+                          ? null
+                          : (value) => setState(() => _editionId = value),
+                      isExpanded: true,
+                    ),
             ),
             Expanded(
               child: ListView.builder(
@@ -192,7 +252,7 @@ class _StudyChatScreenState extends State<StudyChatScreen> {
                     ),
                   ),
                   IconButton(
-                    onPressed: _loading ? null : _send,
+                    onPressed: _loading || _editionId == null ? null : _send,
                     tooltip: 'Enviar pergunta',
                     icon: const Icon(Icons.send),
                   ),

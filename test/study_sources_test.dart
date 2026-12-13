@@ -7,10 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 class FakeBible implements BibleRepository {
   final queries = <String>[];
+  final editions = <String?>[];
 
   @override
-  Future<List<BibleVerseHit>> searchVerses(String query) async {
+  Future<List<BibleVerseHit>> searchVerses(
+    String query, {
+    String? editionId,
+  }) async {
     queries.add(query);
+    editions.add(editionId);
     return [];
   }
 
@@ -70,6 +75,15 @@ class FakeLibrary implements LibraryRepository {
 }
 
 void main() {
+  test('a busca envia a edição escolhida ao repositório', () async {
+    final bible = FakeBible();
+    await StudySources(
+      bible,
+      editionId: 'septuaginta',
+    ).search('Explique Jo 3,16');
+    expect(bible.editions, isNotEmpty);
+    expect(bible.editions.every((id) => id == 'septuaginta'), isTrue);
+  });
   test(
     'inclui conteúdo de catecismo disponível sem duplicar entradas',
     () async {
