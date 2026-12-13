@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/bible_models.dart';
 import '../../data/repositories/bible_repository.dart';
+import '../../data/sources/supabase_config.dart';
+import '../bible/external_link_button.dart';
 import 'book_download.dart';
 
 class DownloadableBooksScreen extends StatefulWidget {
@@ -116,17 +118,48 @@ class _DownloadableBooksScreenState extends State<DownloadableBooksScreen> {
         final editions = snapshot.data!.editions
             .where((e) => e.textAvailable && e.books.isNotEmpty)
             .toList();
-        if (editions.isEmpty) {
-          return const Center(
-            child: Text('Nenhum livro disponível no momento.'),
-          );
-        }
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Text(
+              'Livros em PDF',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            for (final document in const [
+              (
+                title: 'Septuaginta em português',
+                file: 'A-SEPTUAGINTA-EM-PORTUGUES.pdf',
+              ),
+              (
+                title: 'Catecismo da Igreja Católica',
+                file: 'Catecismo-da-Igreja-Catolica.pdf',
+              ),
+            ])
+              Card(
+                child: ListTile(
+                  title: Text(document.title),
+                  subtitle: const Text('PDF'),
+                  trailing: ExternalLinkButton(
+                    url:
+                        '${SupabaseConfig.url}/storage/v1/object/public/livros/${document.file}?download=${document.file}',
+                    label: 'Baixar PDF',
+                  ),
+                ),
+              ),
+            const SizedBox(height: 24),
+            Text(
+              'Livros bíblicos em texto',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
             const Text(
               'Escolha um livro para baixar em texto e estudar offline.',
             ),
+            if (editions.isEmpty)
+              const Text(
+                'Nenhum livro bíblico em texto disponível no momento.',
+              ),
             if (snapshot.data!.isDemo) Text(snapshot.data!.demoNotice),
             for (final edition in editions) ...[
               const SizedBox(height: 20),
