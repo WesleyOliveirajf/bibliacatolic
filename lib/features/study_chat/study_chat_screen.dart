@@ -7,6 +7,7 @@ import '../../data/models/bible_models.dart';
 import '../../data/repositories/bible_repository.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../data/sources/supabase_config.dart';
+import '../../shared/widgets/study_assistant_button.dart';
 import 'study_sources.dart';
 
 class StudyChatScreen extends StatefulWidget {
@@ -164,104 +165,190 @@ class _StudyChatScreenState extends State<StudyChatScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Assistente de estudos')),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: Column(
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Row(
           children: [
-            const Padding(
-              padding: EdgeInsets.all(12),
+            StudyRobot(size: 32),
+            SizedBox(width: 10),
+            Flexible(
               child: Text(
-                'As perguntas e os trechos encontrados são enviados ao serviço de IA. Confira as referências: a resposta pode conter erros.',
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: _loadingEditions
-                  ? const LinearProgressIndicator()
-                  : _editions.isEmpty
-                  ? TextButton(
-                      onPressed: _loadEditions,
-                      child: const Text(
-                        'Não foi possível carregar as Bíblias. Tentar novamente',
-                      ),
-                    )
-                  : DropdownButtonFormField<String>(
-                      initialValue: _editionId,
-                      decoration: const InputDecoration(
-                        labelText: 'Bíblia para o assistente',
-                      ),
-                      items: [
-                        for (final edition in _editions)
-                          DropdownMenuItem(
-                            value: edition.id,
-                            child: Text(
-                              edition.name,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      onChanged: _loading
-                          ? null
-                          : (value) => setState(() => _editionId = value),
-                      isExpanded: true,
-                    ),
-            ),
-            Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: _messages.length,
-                itemBuilder: (context, index) {
-                  final message = _messages[index];
-                  return Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            message.user ? 'Você' : 'Assistente',
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 6),
-                          SelectableText(message.text),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (_loading) const LinearProgressIndicator(),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _question,
-                      maxLength: 600,
-                      maxLines: 3,
-                      minLines: 1,
-                      decoration: const InputDecoration(
-                        hintText: 'Faça uma pergunta sobre a fé ou a Bíblia',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _loading || _editionId == null ? null : _send,
-                    tooltip: 'Enviar pergunta',
-                    icon: const Icon(Icons.send),
-                  ),
-                ],
+                'Assistente de estudos',
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
         ),
       ),
-    ),
-  );
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Text(
+                  'As perguntas e os trechos encontrados são enviados ao serviço de IA. Confira as referências: a resposta pode conter erros.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: _loadingEditions
+                    ? const LinearProgressIndicator()
+                    : _editions.isEmpty
+                    ? TextButton(
+                        onPressed: _loadEditions,
+                        child: const Text(
+                          'Não foi possível carregar as Bíblias. Tentar novamente',
+                        ),
+                      )
+                    : DropdownButtonFormField<String>(
+                        initialValue: _editionId,
+                        decoration: const InputDecoration(
+                          labelText: 'Bíblia para o assistente',
+                        ),
+                        items: [
+                          for (final edition in _editions)
+                            DropdownMenuItem(
+                              value: edition.id,
+                              child: Text(
+                                edition.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: _loading
+                            ? null
+                            : (value) => setState(() => _editionId = value),
+                        isExpanded: true,
+                      ),
+              ),
+              Expanded(
+                child: _messages.isEmpty
+                    ? const _AssistantWelcome()
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _messages.length,
+                        itemBuilder: (context, index) {
+                          final message = _messages[index];
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Align(
+                              alignment: message.user
+                                  ? Alignment.centerRight
+                                  : Alignment.centerLeft,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 520,
+                                ),
+                                child: Card(
+                                  color: message.user
+                                      ? colors.primaryContainer
+                                      : colors.surfaceContainerLow,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (!message.user) ...[
+                                              const StudyRobot(size: 26),
+                                              const SizedBox(width: 8),
+                                            ],
+                                            Text(
+                                              message.user
+                                                  ? 'Você'
+                                                  : 'Assistente',
+                                              style: theme.textTheme.titleSmall,
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        SelectableText(message.text),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+              if (_loading) const LinearProgressIndicator(),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _question,
+                        maxLength: 600,
+                        maxLines: 3,
+                        minLines: 1,
+                        decoration: const InputDecoration(
+                          hintText: 'Faça uma pergunta sobre a fé ou a Bíblia',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _loading || _editionId == null ? null : _send,
+                      tooltip: 'Enviar pergunta',
+                      icon: const Icon(Icons.send),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AssistantWelcome extends StatelessWidget {
+  const _AssistantWelcome();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const StudyRobot(size: 88),
+          const SizedBox(height: 16),
+          Text(
+            'Olá, eu sou o assistente de estudos',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Pergunte sobre a Bíblia, a fé e a tradição. Eu busco os trechos e respondo com as fontes.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
