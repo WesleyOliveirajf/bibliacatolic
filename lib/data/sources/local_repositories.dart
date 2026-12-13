@@ -10,6 +10,7 @@ import '../repositories/liturgy_repository.dart';
 import '../repositories/search_repository.dart';
 import 'liturgical_calendar.dart';
 import 'local_demo_data_source.dart';
+import 'gospel_reflection_source.dart';
 import 'remote_liturgy_repository.dart';
 import 'saint_catalog.dart';
 import 'search_text.dart';
@@ -281,8 +282,9 @@ class AppDependencies {
     );
   }
 
-  /// Leituras reais pela API; reflexão segue local. Bíblia e Biblioteca usam
-  /// demonstração local, salvo se os repositórios forem informados.
+  /// Leituras reais pela API. A reflexão é gerada no servidor a partir do
+  /// Evangelho do dia. Bíblia e Biblioteca usam demonstração local, salvo se
+  /// os repositórios forem informados.
   factory AppDependencies.remoteLiturgy({
     LocalDemoDataSource? dataSource,
     AudioService? audioService,
@@ -292,7 +294,7 @@ class AppDependencies {
     final source = dataSource ?? LocalDemoDataSource();
     return AppDependencies._withLiturgy(
       source,
-      RemoteLiturgyRepository(source),
+      RemoteLiturgyRepository(source, reflections: GospelReflectionSource()),
       audioService,
       bibleRepository: bibleRepository,
       libraryRepository: libraryRepository,

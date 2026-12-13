@@ -64,6 +64,19 @@ class DailyReflection {
     closingPrayer,
   ].join('\n\n');
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'anchorReference': anchorReference,
+    'anchorExcerpt': anchorExcerpt,
+    'body': body,
+    'supportingQuote': supportingQuote,
+    'supportingReference': supportingReference,
+    'meditationQuestion': meditationQuestion,
+    'closingPrayer': closingPrayer,
+    'editorialStatus': editorialStatus,
+  };
+
   factory DailyReflection.fromJson(Map<String, dynamic> json) {
     return DailyReflection(
       id: json['id'] as String? ?? '',

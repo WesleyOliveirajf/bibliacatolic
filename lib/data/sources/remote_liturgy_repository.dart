@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/liturgy_models.dart';
 import '../repositories/liturgy_repository.dart';
+import 'gospel_reflection_source.dart';
 import 'liturgical_calendar.dart';
 import 'local_demo_data_source.dart';
 import 'saint_catalog.dart';
@@ -12,13 +13,13 @@ import 'saint_catalog.dart';
 ///
 /// <https://github.com/Dancrf/liturgia-diaria>
 ///
-/// Os textos ficam apenas em memória: nada é gravado no aparelho ou em banco
-/// enquanto não houver autorização dos titulares. A reflexão continua sendo a
-/// de demonstração, pois a API não a fornece.
+/// Os textos das leituras ficam apenas em memória. A reflexão, quando
+/// disponível, vem do servidor e usa o Evangelho do dia como base.
 class RemoteLiturgyRepository implements LiturgyRepository {
   RemoteLiturgyRepository(
     this._localSource, {
     http.Client? client,
+    this.reflections,
     this.timeout = const Duration(seconds: 15),
   }) : _client = client ?? http.Client();
 
@@ -27,6 +28,7 @@ class RemoteLiturgyRepository implements LiturgyRepository {
 
   final LocalDemoDataSource _localSource;
   final http.Client _client;
+  final GospelReflectionSource? reflections;
   final Duration timeout;
   final Map<DateTime, Future<LiturgicalDay?>> _cache = {};
 
@@ -92,6 +94,7 @@ class RemoteLiturgyRepository implements LiturgyRepository {
       celebrationTitle: title,
       collectPrayer: collectPrayer,
     );
+    final generated = await reflections?.load(date);
 
     return LiturgicalDay.fromJson({
       ...celebrationForDate(date),
@@ -111,11 +114,12 @@ class RemoteLiturgyRepository implements LiturgyRepository {
           'API Liturgia Diária, um projeto independente, com textos do '
           'Lecionário. Uso em teste, sem autorização para publicação.',
       'readings': readings,
-      'reflection': demo['reflection'],
-      'isReflectionDemo': true,
-      'reflectionNotice':
-          'A reflexão ainda é um texto de demonstração e não acompanha as '
-          'leituras do dia.',
+      'reflection': generated?.toJson() ?? demo['reflection'],
+      'isReflectionDemo': generated == null,
+      'reflectionNotice': generated == null
+          ? 'A reflexão ainda é um texto de demonstração e não acompanha as '
+                'leituras do dia.'
+          : '',
     });
   }
 

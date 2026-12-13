@@ -4,6 +4,8 @@ import 'package:estudo_biblico/app/app.dart';
 import 'package:estudo_biblico/data/audio/device_tts_audio_service.dart';
 import 'package:estudo_biblico/data/audio/spoken_text.dart';
 import 'package:estudo_biblico/data/models/search_models.dart';
+import 'package:estudo_biblico/data/models/liturgy_models.dart';
+import 'package:estudo_biblico/data/sources/gospel_reflection_source.dart';
 import 'package:estudo_biblico/data/sources/local_demo_data_source.dart';
 import 'package:estudo_biblico/data/sources/local_repositories.dart';
 import 'package:estudo_biblico/data/sources/remote_liturgy_repository.dart';
@@ -39,6 +41,15 @@ Map<String, dynamic> _payload({String date = '30/11/2026'}) => {
 
 http.Response _json(Object body, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(body)), status);
+
+class _FixedReflections extends GospelReflectionSource {
+  _FixedReflections(this.reflection);
+
+  final DailyReflection reflection;
+
+  @override
+  Future<DailyReflection?> load(DateTime date) async => reflection;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -79,6 +90,35 @@ void main() {
     expect(day.readings[1].paragraphs, ['Refrão: Refrão de teste', 'A.', 'B.']);
     expect(day.readings.map((r) => r.id).toSet(), hasLength(5));
   });
+
+  test(
+    'usa a reflexão gerada a partir do evangelho quando o servidor responde',
+    () async {
+      final day = (await RemoteLiturgyRepository(
+        LocalDemoDataSource(),
+        client: MockClient((_) async => _json(_payload())),
+        reflections: _FixedReflections(
+          const DailyReflection(
+            id: 'reflection-2026-11-30',
+            title: 'Meditar o Evangelho',
+            anchorReference: 'Mt 1',
+            anchorExcerpt: 'Dois.',
+            body: 'A meditação acompanha o Evangelho do dia.',
+            supportingQuote: 'Três.',
+            supportingReference: 'Mt 2',
+            meditationQuestion: 'O que esse texto pede hoje?',
+            closingPrayer: 'Senhor, ajudai-nos a escutar.',
+            editorialStatus: 'A partir do Evangelho do dia',
+          ),
+        ),
+      ).fetchDay(date))!;
+
+      expect(day.isReflectionDemo, isFalse);
+      expect(day.reflectionNotice, isEmpty);
+      expect(day.reflection.title, 'Meditar o Evangelho');
+      expect(day.reflection.anchorReference, 'Mt 1');
+    },
+  );
 
   test('divide leituras longas em trechos curtos sem perder texto', () async {
     final long = List.filled(60, 'Uma frase de teste bem comum.').join(' ');
