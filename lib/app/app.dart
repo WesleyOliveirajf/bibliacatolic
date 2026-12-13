@@ -29,6 +29,7 @@ class EstudoBiblicoApp extends StatefulWidget {
 
 class _EstudoBiblicoAppState extends State<EstudoBiblicoApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
+  late final _PageRouteTracker _pageRoutes;
   late final AppDependencies _dependencies;
   late final AppSettingsController _settings;
   late final AmbientAudioController _ambientAudio;
@@ -39,15 +40,16 @@ class _EstudoBiblicoAppState extends State<EstudoBiblicoApp> {
   @override
   void initState() {
     super.initState();
+    _pageRoutes = _PageRouteTracker(() {
+      if (mounted) setState(() {});
+    });
     _dependencies = widget.dependencies ?? AppDependencies.localDemo();
     _ownsSettings = widget.settingsController == null;
     _settings = widget.settingsController ?? AppSettingsController.fromSaved();
     _ownsAmbientAudio = widget.ambientAudioController == null;
     _ambientAudio =
         widget.ambientAudioController ?? AmbientAudioController.fromSaved();
-    _dependencies.audioService.stateListenable.addListener(
-      _syncAmbientDucking,
-    );
+    _dependencies.audioService.stateListenable.addListener(_syncAmbientDucking);
     _syncAmbientDucking();
   }
 
@@ -91,6 +93,7 @@ class _EstudoBiblicoAppState extends State<EstudoBiblicoApp> {
           controller: _settings,
           child: MaterialApp(
             navigatorKey: _navigatorKey,
+            navigatorObservers: [_pageRoutes],
             title: 'Estudo Bíblico',
             debugShowCheckedModeBanner: false,
             scrollBehavior: const _AppScrollBehavior(),
@@ -232,18 +235,19 @@ class _EstudoBiblicoAppState extends State<EstudoBiblicoApp> {
                           );
                         },
                       ),
-                      Positioned(
-                        right: 16,
-                        bottom: 16,
-                        child: SafeArea(
-                          top: false,
-                          left: false,
-                          child: AmbientSoundFloatingButton(
-                            controller: _ambientAudio,
-                            onOpenSheet: _openAmbientSoundSheet,
+                      if (_pageRoutes.hasPushedPage)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: SafeArea(
+                            bottom: false,
+                            left: false,
+                            child: AmbientSoundFloatingButton(
+                              controller: _ambientAudio,
+                              onOpenSheet: _openAmbientSoundSheet,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   );
                 },
@@ -365,6 +369,49 @@ class _GlobalAudioMiniPlayer extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Conta rotas de página para mostrar o som ambiente só quando o cabeçalho
+/// do site não está visível. Diálogos não entram na conta.
+class _PageRouteTracker extends NavigatorObserver {
+  _PageRouteTracker(this._onChanged);
+
+  final VoidCallback _onChanged;
+  int _pages = 0;
+  bool hasPushedPage = false;
+
+  bool _isPage(Route<dynamic>? route) => route != null && route is! PopupRoute;
+
+  void _note(int delta) {
+    _pages = (_pages + delta).clamp(0, 99);
+    final next = _pages > 1;
+    if (next == hasPushedPage) return;
+    hasPushedPage = next;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onChanged());
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (_isPage(route)) _note(1);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (_isPage(route)) _note(-1);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (_isPage(route)) _note(-1);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    var delta = 0;
+    if (_isPage(oldRoute)) delta--;
+    if (_isPage(newRoute)) delta++;
+    if (delta != 0) _note(delta);
   }
 }
 
