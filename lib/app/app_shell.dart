@@ -128,10 +128,8 @@ class _AppShellState extends State<AppShell> {
   void _openStudyChat() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => StudyChatScreen(
-          bible: widget.dependencies.bibleRepository,
-          library: widget.dependencies.libraryRepository,
-        ),
+        builder: (_) =>
+            StudyChatScreen(bible: widget.dependencies.bibleRepository),
       ),
     );
   }

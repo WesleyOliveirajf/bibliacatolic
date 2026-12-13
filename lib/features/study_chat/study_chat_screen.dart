@@ -5,18 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/bible_models.dart';
 import '../../data/repositories/bible_repository.dart';
-import '../../data/repositories/library_repository.dart';
 import '../../data/sources/supabase_config.dart';
-import 'study_sources.dart';
 
 class StudyChatScreen extends StatefulWidget {
-  const StudyChatScreen({
-    super.key,
-    required this.bible,
-    required this.library,
-  });
+  const StudyChatScreen({super.key, required this.bible});
   final BibleRepository bible;
-  final LibraryRepository library;
 
   @override
   State<StudyChatScreen> createState() => _StudyChatScreenState();
@@ -68,11 +61,6 @@ class _StudyChatScreenState extends State<StudyChatScreen> {
       _question.clear();
     });
     try {
-      final sources = await StudySources(
-        widget.bible,
-        library: widget.library,
-        editionId: _editionId,
-      ).search(question);
       final response = await http
           .post(
             Uri.parse('${SupabaseConfig.url}/functions/v1/study-chat'),
@@ -80,42 +68,10 @@ class _StudyChatScreenState extends State<StudyChatScreen> {
               'apikey': SupabaseConfig.publishableKey,
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'question': question,
-              'verses': [
-                for (final hit in sources.verses)
-                  {
-                    'editionId': hit.edition.id,
-                    'bookId': hit.book.id,
-                    'chapter': hit.chapterNumber,
-                    'number': hit.verse.number,
-                    'reference':
-                        '${hit.book.name} ${hit.chapterNumber},${hit.verse.number} (${hit.edition.name})',
-                    'text': hit.verse.text,
-                  },
-              ],
-              'catechismEntries': [
-                for (final item in sources.catechismEntries)
-                  {
-                    'editionId': item.entry.editionId,
-                    'edition': item.editionTitle,
-                    'section': item.entry.sectionCode,
-                    'number': item.entry.entryNumber,
-                    'question': item.entry.questionText,
-                    'text': item.entry.bodyText,
-                  },
-              ],
-              'topics': [
-                for (final topic in sources.catechismTopics)
-                  {
-                    'title': topic.title,
-                    'range': topic.paragraphRangeLabel,
-                    'url': topic.officialUri.toString(),
-                  },
-              ],
-            }),
+            // As fontes são buscadas no servidor.
+            body: jsonEncode({'question': question, 'editionId': _editionId}),
           )
-          .timeout(const Duration(seconds: 60));
+          .timeout(const Duration(seconds: 75));
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (response.statusCode != 200) {
         final message = data is Map<String, dynamic> ? data['error'] : null;
@@ -135,15 +91,13 @@ class _StudyChatScreenState extends State<StudyChatScreen> {
       if (answer is! String || answer.trim().isEmpty) {
         throw const FormatException();
       }
-      final references = <String>[
-        for (final hit in sources.verses)
-          '${hit.book.name} ${hit.chapterNumber},${hit.verse.number} (${hit.edition.name})',
-        for (final item in sources.catechismEntries)
-          '${item.editionTitle}, questão ${item.entry.entryNumber}',
-      ];
+      final sources = data['sources'];
+      final references = sources is List
+          ? sources.whereType<String>().toList()
+          : const <String>[];
       final sourceList = references.isEmpty
           ? ''
-          : '\n\nFontes encontradas para consulta:\n${references.map((reference) => '• $reference').join('\n')}';
+          : '\n\nFontes usadas na resposta:\n${references.map((reference) => '• $reference').join('\n')}';
       if (mounted) {
         setState(
           () => _messages.add((user: false, text: '$answer$sourceList')),

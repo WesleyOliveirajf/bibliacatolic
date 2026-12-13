@@ -1,5 +1,5 @@
 import { handleStudyChat } from './handler.mjs';
-import { verifySources } from './sources.mjs';
+import { loadEdition, retrieveSources } from './retrieval.mjs';
 
 async function reserveRequest(): Promise<boolean> {
   const url = Deno.env.get('SUPABASE_URL');
@@ -15,12 +15,15 @@ async function reserveRequest(): Promise<boolean> {
   return await response.json() === true;
 }
 
+function database() {
+  const keys = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') ?? '{}');
+  return { url: Deno.env.get('SUPABASE_URL'), key: keys.default ?? Deno.env.get('SUPABASE_ANON_KEY') };
+}
+
 Deno.serve((request: Request) => handleStudyChat(request, {
   apiKey: Deno.env.get('GEMINI_API_KEY'),
   model: Deno.env.get('GEMINI_MODEL'),
   reserve: reserveRequest,
-  verify: (body: unknown) => {
-    const keys = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') ?? '{}');
-    return verifySources(body, { url: Deno.env.get('SUPABASE_URL'), key: keys.default ?? Deno.env.get('SUPABASE_ANON_KEY') });
-  },
+  loadEdition: (editionId: unknown) => loadEdition(editionId, database()),
+  retrieve: (plan: unknown, edition: unknown) => retrieveSources(plan, edition, database()),
 }));
