@@ -122,22 +122,25 @@ class _DownloadableBooksScreenState extends State<DownloadableBooksScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              'Livros em PDF',
+              'Livros disponíveis',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
             for (final document in const [
               (
-                title: 'Septuaginta em português',
+                title: 'Septuaginta em português — volume 2',
                 file: 'A-SEPTUAGINTA-EM-PORTUGUES.pdf',
+                cover: 'assets/livros/septuaginta-volume-2.png',
               ),
               (
                 title: 'Catecismo da Igreja Católica',
                 file: 'Catecismo-da-Igreja-Catolica.pdf',
+                cover: 'assets/livros/catecismo.png',
               ),
             ])
               Card(
                 child: ListTile(
+                  leading: _BookCover(asset: document.cover),
                   title: Text(document.title),
                   subtitle: const Text('PDF'),
                   trailing: ExternalLinkButton(
@@ -147,49 +150,74 @@ class _DownloadableBooksScreenState extends State<DownloadableBooksScreen> {
                   ),
                 ),
               ),
-            const SizedBox(height: 24),
-            Text(
-              'Livros bíblicos em texto',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Escolha um livro para baixar em texto e estudar offline.',
-            ),
             if (editions.isEmpty)
               const Text(
                 'Nenhum livro bíblico em texto disponível no momento.',
               ),
             if (snapshot.data!.isDemo) Text(snapshot.data!.demoNotice),
-            for (final edition in editions) ...[
-              const SizedBox(height: 20),
-              Text(edition.name, style: Theme.of(context).textTheme.titleLarge),
-              Text('${edition.bookCountLabel} • ${edition.description}'),
-              if (edition.licenseNote.isNotEmpty)
-                Text(
-                  edition.licenseNote,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              for (final book in edition.books)
-                ListTile(
-                  title: Text(book.name),
-                  subtitle: Text(
-                    _downloading == '${edition.id}/${book.id}'
-                        ? 'Preparando: $_completed de ${book.chapters.length} capítulos'
-                        : '${book.testament} • ${book.chapters.length} capítulos',
+            for (final edition in editions)
+              Card(
+                child: ExpansionTile(
+                  leading: const _BookCover(
+                    asset: 'assets/livros/biblia-livre.png',
                   ),
-                  trailing: IconButton(
-                    tooltip: 'Baixar ${book.name}',
-                    onPressed: _downloading == null
-                        ? () => _download(edition, book)
-                        : null,
-                    icon: const Icon(Icons.download_outlined),
-                  ),
+                  title: Text(edition.name),
+                  subtitle: Text('TXT • ${edition.bookCountLabel}'),
+                  children: [
+                    if (edition.licenseNote.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          edition.licenseNote,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    for (final book in edition.books)
+                      ListTile(
+                        title: Text(book.name),
+                        subtitle: Text(
+                          _downloading == '${edition.id}/${book.id}'
+                              ? 'Preparando: $_completed de ${book.chapters.length} capítulos'
+                              : '${book.testament} • ${book.chapters.length} capítulos',
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Baixar ${book.name}',
+                          onPressed: _downloading == null
+                              ? () => _download(edition, book)
+                              : null,
+                          icon: const Icon(Icons.download_outlined),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
+              ),
           ],
         );
       },
+    ),
+  );
+}
+
+class _BookCover extends StatelessWidget {
+  const _BookCover({this.asset});
+
+  final String? asset;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(4),
+    child: SizedBox(
+      width: 48,
+      height: 64,
+      child: asset != null
+          ? Image.asset(asset!, fit: BoxFit.cover)
+          : ColoredBox(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              child: Icon(
+                Icons.menu_book,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
+            ),
     ),
   );
 }
