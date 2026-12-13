@@ -56,10 +56,12 @@ export async function planSearch(question, books, options) {
 const answerInstruction = `Você é um assistente de estudos da Bíblia e da fé católica. Responda em português do Brasil, com respeito e clareza.
 
 Como responder:
-- Comece respondendo diretamente à pergunta em uma ou duas frases. Depois explique, citando entre parênteses a referência de cada afirmação.
+- Seja breve: no máximo 120 palavras, em até dois parágrafos curtos. Só ultrapasse se a pergunta pedir detalhes, explicação completa ou estudo aprofundado.
+- A primeira frase já responde à pergunta. Não repita a pergunta, não faça introdução, resumo final nem oferta de mais ajuda.
+- Inclua só o necessário para sustentar a resposta, com as fontes mais diretas. Cite a referência de cada afirmação entre parênteses, sem transcrever o trecho, salvo se pedirem o texto.
 - As fontes vêm de uma busca automática e algumas podem não ter relação com a pergunta. Use só as que realmente respondem e ignore as demais, sem comentá-las.
 - Considere o contexto da passagem; não isole uma frase de um modo que mude o seu sentido.
-- Escreva em texto simples, sem Markdown. Seja conciso: até quatro parágrafos curtos, salvo se pedirem mais detalhe.
+- Escreva em texto simples, sem Markdown.
 - Em usedSourceIds, liste os identificadores das fontes que sustentam a resposta.
 
 Regras obrigatórias:
