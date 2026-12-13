@@ -1,0 +1,207 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/repositories/bible_repository.dart';
+import '../../data/repositories/library_repository.dart';
+import '../../data/sources/supabase_config.dart';
+import 'study_sources.dart';
+
+class StudyChatScreen extends StatefulWidget {
+  const StudyChatScreen({
+    super.key,
+    required this.bible,
+    required this.library,
+  });
+  final BibleRepository bible;
+  final LibraryRepository library;
+
+  @override
+  State<StudyChatScreen> createState() => _StudyChatScreenState();
+}
+
+class _StudyChatScreenState extends State<StudyChatScreen> {
+  final _question = TextEditingController();
+  final _messages = <({bool user, String text})>[];
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _question.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final question = _question.text.trim();
+    if (question.isEmpty || _loading) return;
+    setState(() {
+      _messages.add((user: true, text: question));
+      _loading = true;
+      _question.clear();
+    });
+    try {
+      final sources = await StudySources(
+        widget.bible,
+        library: widget.library,
+      ).search(question);
+      final response = await http
+          .post(
+            Uri.parse('${SupabaseConfig.url}/functions/v1/study-chat'),
+            headers: {
+              'apikey': SupabaseConfig.publishableKey,
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'question': question,
+              'verses': [
+                for (final hit in sources.verses)
+                  {
+                    'editionId': hit.edition.id,
+                    'bookId': hit.book.id,
+                    'chapter': hit.chapterNumber,
+                    'number': hit.verse.number,
+                    'reference':
+                        '${hit.book.name} ${hit.chapterNumber},${hit.verse.number} (${hit.edition.name})',
+                    'text': hit.verse.text,
+                  },
+              ],
+              'catechismEntries': [
+                for (final item in sources.catechismEntries)
+                  {
+                    'editionId': item.entry.editionId,
+                    'edition': item.editionTitle,
+                    'section': item.entry.sectionCode,
+                    'number': item.entry.entryNumber,
+                    'question': item.entry.questionText,
+                    'text': item.entry.bodyText,
+                  },
+              ],
+              'topics': [
+                for (final topic in sources.catechismTopics)
+                  {
+                    'title': topic.title,
+                    'range': topic.paragraphRangeLabel,
+                    'url': topic.officialUri.toString(),
+                  },
+              ],
+            }),
+          )
+          .timeout(const Duration(seconds: 60));
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (response.statusCode != 200) {
+        final message = data is Map<String, dynamic> ? data['error'] : null;
+        if (mounted) {
+          setState(
+            () => _messages.add((
+              user: false,
+              text: message is String && message.isNotEmpty
+                  ? message
+                  : 'Não foi possível responder agora. Tente novamente.',
+            )),
+          );
+        }
+        return;
+      }
+      final answer = data is Map<String, dynamic> ? data['answer'] : null;
+      if (answer is! String || answer.trim().isEmpty) {
+        throw const FormatException();
+      }
+      final references = <String>[
+        for (final hit in sources.verses)
+          '${hit.book.name} ${hit.chapterNumber},${hit.verse.number} (${hit.edition.name})',
+        for (final item in sources.catechismEntries)
+          '${item.editionTitle}, questão ${item.entry.entryNumber}',
+      ];
+      final sourceList = references.isEmpty
+          ? ''
+          : '\n\nFontes encontradas para consulta:\n${references.map((reference) => '• $reference').join('\n')}';
+      if (mounted) {
+        setState(
+          () => _messages.add((user: false, text: '$answer$sourceList')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _messages.add((
+            user: false,
+            text: 'Não foi possível responder agora. Verifique a conexão e tente novamente.',
+          )),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Assistente de estudos')),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text(
+                'As perguntas e os trechos encontrados são enviados ao serviço de IA. Confira as referências: a resposta pode conter erros. A Bíblia disponível tem 66 livros.',
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: _messages.length,
+                itemBuilder: (context, index) {
+                  final message = _messages[index];
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            message.user ? 'Você' : 'Assistente',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 6),
+                          SelectableText(message.text),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (_loading) const LinearProgressIndicator(),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _question,
+                      maxLength: 600,
+                      maxLines: 3,
+                      minLines: 1,
+                      decoration: const InputDecoration(
+                        hintText: 'Faça uma pergunta sobre a fé ou a Bíblia',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _loading ? null : _send,
+                    tooltip: 'Enviar pergunta',
+                    icon: const Icon(Icons.send),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

@@ -12,6 +12,7 @@ import '../features/popes/popes_screen.dart';
 import '../features/prayers/prayers_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/study_chat/study_chat_screen.dart';
 import '../features/today/today_screen.dart';
 import '../shared/widgets/ambient_sound_controls.dart';
 import '../shared/widgets/liturgical_style.dart';
@@ -119,6 +120,17 @@ class _AppShellState extends State<AppShell> {
           onNavigateToLibraryTab: () {
             if (mounted) _selectSection(2);
           },
+        ),
+      ),
+    );
+  }
+
+  void _openStudyChat() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StudyChatScreen(
+          bible: widget.dependencies.bibleRepository,
+          library: widget.dependencies.libraryRepository,
         ),
       ),
     );
@@ -279,6 +291,7 @@ class _AppShellState extends State<AppShell> {
                       ? _MobileHeader(
                           onHome: () => _selectSection(0),
                           onSearch: _openSearch,
+                          onStudyChat: _openStudyChat,
                           onSettings: _openSettings,
                         )
                       : _SiteHeader(
@@ -291,6 +304,7 @@ class _AppShellState extends State<AppShell> {
                           onSelectTheme: widget.settings.setThemeChoice,
                           onAmbientSound: _openAmbientSound,
                           onSearch: _openSearch,
+                          onStudyChat: _openStudyChat,
                           onSettings: _openSettings,
                         ),
                 ),
@@ -335,11 +349,13 @@ class _MobileHeader extends StatelessWidget {
   const _MobileHeader({
     required this.onHome,
     required this.onSearch,
+    required this.onStudyChat,
     required this.onSettings,
   });
 
   final VoidCallback onHome;
   final VoidCallback onSearch;
+  final VoidCallback onStudyChat;
   final VoidCallback onSettings;
 
   @override
@@ -362,6 +378,11 @@ class _MobileHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Assistente de estudos',
+              onPressed: onStudyChat,
+              icon: const Icon(Icons.chat_outlined),
+            ),
             IconButton(
               key: const Key('top_search_button'),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -394,6 +415,7 @@ class _SiteHeader extends StatelessWidget {
     required this.onSelectTheme,
     required this.onAmbientSound,
     required this.onSearch,
+    required this.onStudyChat,
     required this.onSettings,
   });
 
@@ -406,6 +428,7 @@ class _SiteHeader extends StatelessWidget {
   final ValueChanged<AppThemeChoice> onSelectTheme;
   final VoidCallback onAmbientSound;
   final VoidCallback onSearch;
+  final VoidCallback onStudyChat;
   final VoidCallback onSettings;
 
   @override
@@ -498,16 +521,17 @@ class _SiteHeader extends StatelessWidget {
 
                   final mobileNav = Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Wrap(
-                      spacing: 5,
-                      runSpacing: 5,
-                      children: navTabs,
-                    ),
+                    child: Wrap(spacing: 5, runSpacing: 5, children: navTabs),
                   );
 
                   final actions = Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      IconButton(
+                        tooltip: 'Assistente de estudos',
+                        onPressed: onStudyChat,
+                        icon: const Icon(Icons.chat_outlined),
+                      ),
                       _SearchActionButton(
                         key: const Key('top_search_button'),
                         wide: wide,
@@ -989,7 +1013,8 @@ class _ThemeToggleActionButtonState extends State<_ThemeToggleActionButton> {
     final colors = theme.colorScheme;
     final icon = _iconFor(widget.themeChoice);
     final label = widget.themeChoice.label;
-    final tooltip = 'Tema: $label (passe o mouse para ver Claro, Sépia e Escuro)';
+    final tooltip =
+        'Tema: $label (passe o mouse para ver Claro, Sépia e Escuro)';
 
     final Widget trigger;
     if (widget.wide) {
@@ -1033,9 +1058,13 @@ class _ThemeToggleActionButtonState extends State<_ThemeToggleActionButton> {
           tooltip: tooltip,
           onPressed: widget.onPressed,
           style: IconButton.styleFrom(
-            backgroundColor: colors.surfaceContainerHigh.withValues(alpha: 0.75),
+            backgroundColor: colors.surfaceContainerHigh.withValues(
+              alpha: 0.75,
+            ),
             foregroundColor: colors.onSurface,
-            side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.8)),
+            side: BorderSide(
+              color: colors.outlineVariant.withValues(alpha: 0.8),
+            ),
           ),
           icon: Icon(icon, size: 20),
         ),
@@ -1124,11 +1153,7 @@ class _ThemeMenuOption extends StatelessWidget {
                 ),
               ),
               if (selected)
-                Icon(
-                  Icons.check_rounded,
-                  size: 16,
-                  color: colors.primary,
-                ),
+                Icon(Icons.check_rounded, size: 16, color: colors.primary),
             ],
           ),
         ),
