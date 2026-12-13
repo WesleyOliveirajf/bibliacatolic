@@ -103,8 +103,8 @@ class AmbientSoundHeaderButton extends StatelessWidget {
   }
 }
 
-/// Botão flutuante discreto exibido em todas as páginas do site (incluindo
-/// Santo Terço, Leitor da Bíblia, Leituras do dia, Catecismo e demais rotas).
+/// Controle discreto no canto superior das páginas internas, onde o
+/// cabeçalho do site não aparece. No restante do site o som fica no topo.
 class AmbientSoundFloatingButton extends StatelessWidget {
   const AmbientSoundFloatingButton({
     super.key,
@@ -119,7 +119,6 @@ class AmbientSoundFloatingButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final compact = MediaQuery.sizeOf(context).width < 420;
 
     return ListenableBuilder(
       listenable: controller,
@@ -128,12 +127,39 @@ class AmbientSoundFloatingButton extends StatelessWidget {
         final icon = active
             ? ambientSoundIcon(controller.sound)
             : Icons.headphones_outlined;
-        final label = active
-            ? '${controller.sound.label} • ${controller.volumePercent}%'
-            : (compact ? 'Som' : 'Som ambiente');
+        final label =
+            '${controller.sound.label} • ${controller.volumePercent}%';
         final tooltip = active
             ? 'Ajustar som ambiente (${controller.sound.label}, ${controller.volumePercent}%)'
             : 'Abrir som ambiente (chuva, fogueira ou meditação)';
+
+        if (!active) {
+          return Material(
+            key: const Key('floating_ambient_sound_button'),
+            color: colors.surfaceContainerLow,
+            elevation: 1,
+            shadowColor: colors.shadow.withValues(alpha: 0.16),
+            shape: CircleBorder(side: BorderSide(color: colors.outlineVariant)),
+            clipBehavior: Clip.antiAlias,
+            child: Semantics(
+              button: true,
+              label: tooltip,
+              child: InkWell(
+                key: const Key('floating_ambient_sound_trigger'),
+                onTap: onOpenSheet,
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Icon(
+                    Icons.headphones_outlined,
+                    size: 18,
+                    color: colors.tertiary,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
 
         return Material(
           key: const Key('floating_ambient_sound_button'),
@@ -157,12 +183,7 @@ class AmbientSoundFloatingButton extends StatelessWidget {
                   key: const Key('floating_ambient_sound_trigger'),
                   onTap: onOpenSheet,
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      12,
-                      9,
-                      active ? 8 : 14,
-                      9,
-                    ),
+                    padding: EdgeInsets.fromLTRB(12, 9, active ? 8 : 14, 9),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -492,9 +513,7 @@ class AmbientSoundPanel extends StatelessWidget {
               Text(
                 controller.errorMessage!,
                 key: const Key('ambient_error_text'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.error,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.error),
               ),
             ],
           ],
@@ -548,9 +567,7 @@ class _AmbientOptionTile extends StatelessWidget {
                 Icon(
                   ambientSoundIcon(sound),
                   size: 20,
-                  color: selected
-                      ? colors.primary
-                      : colors.onSurfaceVariant,
+                  color: selected ? colors.primary : colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 10),
                 Expanded(

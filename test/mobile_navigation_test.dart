@@ -130,7 +130,7 @@ void main() {
       expect(find.byKey(const Key('top_ambient_sound_button')), findsOneWidget);
       expect(
         find.byKey(const Key('floating_ambient_sound_button')),
-        findsOneWidget,
+        findsNothing,
       );
       for (final label in ['Papas', 'Patrística', 'História']) {
         expect(find.text(label), findsOneWidget);
