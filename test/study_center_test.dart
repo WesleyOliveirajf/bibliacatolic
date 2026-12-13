@@ -66,7 +66,7 @@ void main() {
       expect(find.byType(BibleReaderScreen), findsOneWidget);
 
       // Volta para a lição.
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
       // Responde à pergunta 1 do quiz (opção correta = índice 1: 73 livros).
@@ -96,7 +96,7 @@ void main() {
       expect(find.text('Lição concluída'), findsOneWidget);
 
       // Volta para a trilha e confere o progresso atualizado.
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.text('Progresso: 1 de 4 concluídas'), findsOneWidget);
     },
@@ -128,7 +128,7 @@ void main() {
     expect(find.byKey(const Key('glossary_entry_lectio-divina')), findsOneWidget);
     expect(find.byKey(const Key('glossary_entry_alianca')), findsNothing);
 
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     // Abre Perguntas da Fé.

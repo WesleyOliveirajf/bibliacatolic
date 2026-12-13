@@ -94,7 +94,7 @@ void main() {
     );
     expect(find.text('Fotografia'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tester.enterText(search, 'sao pedro');
     await tester.pumpAndSettle();

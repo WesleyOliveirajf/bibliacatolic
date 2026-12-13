@@ -88,6 +88,7 @@ class _PopesScreenState extends State<PopesScreen> {
                 children: [
                   Semantics(
                     header: true,
+                    headingLevel: 1,
                     child: Text(
                       'História dos papas',
                       style: theme.textTheme.headlineLarge,
@@ -416,6 +417,7 @@ class _PopeDetail extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
+                headingLevel: 1,
                 child: Text(pope.name, style: theme.textTheme.headlineLarge),
               ),
               const SizedBox(height: 8),

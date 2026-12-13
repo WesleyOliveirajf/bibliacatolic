@@ -69,6 +69,7 @@ class _PatristicsScreenState extends State<PatristicsScreen> {
                 children: [
                   Semantics(
                     header: true,
+                    headingLevel: 1,
                     child: Text(
                       'Padres da Igreja e Patriarcas',
                       style: theme.textTheme.headlineLarge,
@@ -419,6 +420,7 @@ class _FatherDetail extends StatelessWidget {
             children: [
               Semantics(
                 header: true,
+                headingLevel: 1,
                 child: Text(father.name, style: theme.textTheme.headlineLarge),
               ),
               const SizedBox(height: 8),

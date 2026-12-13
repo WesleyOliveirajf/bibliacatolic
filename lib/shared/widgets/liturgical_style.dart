@@ -69,6 +69,7 @@ class LiturgicalHeading extends StatelessWidget {
 
     return Semantics(
       header: true,
+      headingLevel: 2,
       child: Row(
         children: [
           Container(

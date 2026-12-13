@@ -119,8 +119,7 @@ void main() {
               'entry_number': 2,
               'entry_kind': 'qa',
               'question_text': 'Por que dizeis pela graça de Deus?',
-              'body_text':
-                  'Digo pela graça de Deus porque ser cristão é um dom gratuito.',
+              'body_text': 'Digo pela graça de Deus porque ser cristão é um dom gratuito.',
             },
           ]),
           200,
@@ -135,9 +134,7 @@ void main() {
     'Biblioteca abre Catecismo de São Pio X, pesquisa pergunta e lê com áudio',
     (tester) async {
       final ttsEngine = FakeTtsEngine();
-      final libraryRepo = SupabaseLibraryRepository(
-        client: createMockClient(),
-      );
+      final libraryRepo = SupabaseLibraryRepository(client: createMockClient());
 
       await tester.pumpWidget(
         EstudoBiblicoApp(
@@ -152,9 +149,10 @@ void main() {
 
       // Exibe o catecismo disponível no topo.
       expect(find.text('Catecismo Maior de São Pio X'), findsOneWidget);
-      await tester.tap(
-        find.byKey(const Key('open_catechism_catecismo-sao-pio-x')),
-      );
+      final open = find.byKey(const Key('open_catechism_catecismo-sao-pio-x'));
+      await tester.ensureVisible(open);
+      await tester.pumpAndSettle();
+      await tester.tap(open);
       await tester.pumpAndSettle();
 
       // Busca direta pelo número 1.
@@ -172,10 +170,7 @@ void main() {
 
       // Tela de leitura mostra perguntas/respostas e permite ouvir em voz alta.
       expect(find.text('1) Sois cristão?'), findsOneWidget);
-      expect(
-        find.text('Sim, sou cristão pela graça de Deus.'),
-        findsOneWidget,
-      );
+      expect(find.text('Sim, sou cristão pela graça de Deus.'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('audio_listen_button')));
       await tester.pumpAndSettle();
@@ -190,9 +185,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1280, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final libraryRepo = SupabaseLibraryRepository(
-        client: createMockClient(),
-      );
+      final libraryRepo = SupabaseLibraryRepository(client: createMockClient());
 
       await tester.pumpWidget(
         EstudoBiblicoApp(
@@ -212,10 +205,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Busca por parágrafo 1324 -> Sacramentos da Iniciação Cristã (§ 1210–1419).
-      await tester.enterText(
-        find.byKey(const Key('cic_search_field')),
-        '1324',
-      );
+      await tester.enterText(find.byKey(const Key('cic_search_field')), '1324');
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('cic_section_p2s2c1')), findsOneWidget);
       expect(find.byKey(const Key('cic_section_prologo')), findsNothing);
