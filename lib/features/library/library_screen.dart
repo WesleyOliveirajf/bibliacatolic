@@ -14,6 +14,7 @@ import '../bible/external_link_button.dart';
 import 'augustine_studies_screen.dart';
 import 'catechism_screen.dart';
 import 'cic_guide_screen.dart';
+import 'downloadable_books_screen.dart';
 import 'patristics_screen.dart';
 import 'study_center_catalog.dart';
 import 'study_center_screens.dart';
@@ -191,6 +192,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
       ContentData(:final data) => _LibraryContent(
         catalog: data,
+        bibleRepository: widget.bibleRepository,
         settings: widget.settings ?? AppSettingsScope.maybeOf(context),
         onOpenStudyTrack: _openStudyTrack,
         onOpenStudyGlossary: _openStudyGlossary,
@@ -207,6 +209,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 class _LibraryContent extends StatelessWidget {
   const _LibraryContent({
     required this.catalog,
+    required this.bibleRepository,
     required this.settings,
     required this.onOpenStudyTrack,
     required this.onOpenStudyGlossary,
@@ -218,6 +221,7 @@ class _LibraryContent extends StatelessWidget {
   });
 
   final LibraryCatalog catalog;
+  final BibleRepository? bibleRepository;
   final AppSettingsController? settings;
   final ValueChanged<StudyTrack> onOpenStudyTrack;
   final VoidCallback onOpenStudyGlossary;
@@ -243,6 +247,25 @@ class _LibraryContent extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (bibleRepository != null) ...[
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.download_for_offline_outlined),
+                title: const Text('Livros para baixar'),
+                subtitle: const Text(
+                  'Baixe livros bíblicos para estudar offline.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        DownloadableBooksScreen(repository: bibleRepository!),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           if (settings != null) ...[
             _StudyCenterCompactBanner(
               settings: settings!,
@@ -304,93 +327,95 @@ class _LibraryContent extends StatelessWidget {
             const SizedBox(height: 20),
           ],
           if (catalog.collections.isNotEmpty) ...[
-          const LiturgicalHeading('Acervo planejado'),
-          const SizedBox(height: 4),
-          Text(
-            'Cada coleção abaixo ficará disponível somente após verificação '
-            'formal de direitos autorais e licenciamento.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
+            const LiturgicalHeading('Acervo planejado'),
+            const SizedBox(height: 4),
+            Text(
+              'Cada coleção abaixo ficará disponível somente após verificação '
+              'formal de direitos autorais e licenciamento.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          ...catalog.collections.map(
-            (collection) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const LiturgicalIcon(Icons.local_library_outlined),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  collection.title,
-                                  style: theme.textTheme.titleLarge,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  collection.statusLabel,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: collection.isContentAvailable
-                                        ? scheme.primary
-                                        : scheme.onSurfaceVariant,
-                                    fontWeight: FontWeight.w600,
+            const SizedBox(height: 12),
+            ...catalog.collections.map(
+              (collection) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const LiturgicalIcon(Icons.local_library_outlined),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    collection.title,
+                                    style: theme.textTheme.titleLarge,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    collection.statusLabel,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: collection.isContentAvailable
+                                          ? scheme.primary
+                                          : scheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          collection.subtitle,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            height: 1.4,
+                          ),
+                        ),
+                        const Divider(height: 22),
+                        _InfoRow(
+                          icon: Icons.layers_outlined,
+                          label: 'Escopo previsto',
+                          value: collection.plannedScope,
+                        ),
+                        const SizedBox(height: 8),
+                        _InfoRow(
+                          icon: Icons.verified_user_outlined,
+                          label: 'Licenciamento',
+                          value: collection.licenseRequirement,
+                        ),
+                        if (collection.id == 'agostinho') ...[
+                          const SizedBox(height: 14),
+                          FilledButton.tonalIcon(
+                            key: const Key('library_open_augustine_button'),
+                            onPressed: onOpenAugustineStudies,
+                            icon: const Icon(Icons.menu_book_outlined),
+                            label: const Text(
+                              'Abrir estudos de Santo Agostinho',
                             ),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        collection.subtitle,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          height: 1.4,
-                        ),
-                      ),
-                      const Divider(height: 22),
-                      _InfoRow(
-                        icon: Icons.layers_outlined,
-                        label: 'Escopo previsto',
-                        value: collection.plannedScope,
-                      ),
-                      const SizedBox(height: 8),
-                      _InfoRow(
-                        icon: Icons.verified_user_outlined,
-                        label: 'Licenciamento',
-                        value: collection.licenseRequirement,
-                      ),
-                      if (collection.id == 'agostinho') ...[
-                        const SizedBox(height: 14),
-                        FilledButton.tonalIcon(
-                          key: const Key('library_open_augustine_button'),
-                          onPressed: onOpenAugustineStudies,
-                          icon: const Icon(Icons.menu_book_outlined),
-                          label: const Text('Abrir estudos de Santo Agostinho'),
-                        ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
-        const SizedBox(height: 10),
-        const LiturgicalHeading('Patrística e Patriarcas'),
-        const SizedBox(height: 10),
-        _PatristicsEntryCard(onOpen: onOpenPatristics),
+          ],
+          const SizedBox(height: 10),
+          const LiturgicalHeading('Patrística e Patriarcas'),
+          const SizedBox(height: 10),
+          _PatristicsEntryCard(onOpen: onOpenPatristics),
           const SizedBox(height: 24),
           const SiteFooter(),
         ],
@@ -496,10 +521,7 @@ class _AvailableCatechismCard extends StatelessWidget {
 }
 
 class _ReferenceCatechismCard extends StatelessWidget {
-  const _ReferenceCatechismCard({
-    required this.edition,
-    this.onOpenCicGuide,
-  });
+  const _ReferenceCatechismCard({required this.edition, this.onOpenCicGuide});
 
   final CatechismEdition edition;
   final VoidCallback? onOpenCicGuide;
