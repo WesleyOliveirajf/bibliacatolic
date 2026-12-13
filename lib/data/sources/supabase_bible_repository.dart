@@ -62,12 +62,15 @@ class SupabaseBibleRepository implements BibleRepository {
   }
 
   @override
-  Future<List<BibleVerseHit>> searchVerses(String query) async {
+  Future<List<BibleVerseHit>> searchVerses(
+    String query, {
+    String? editionId,
+  }) async {
     final term = query.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (term.isEmpty) return const [];
 
     final catalog = await fetchCatalog();
-    final byReference = await _searchByReference(catalog, term);
+    final byReference = await _searchByReference(catalog, term, editionId);
     if (byReference != null) return byReference;
     if (term.length < minTextSearchLength) return const [];
 
@@ -80,6 +83,7 @@ class SupabaseBibleRepository implements BibleRepository {
           'edition_id,book_code,chapter_number,verse_number,verse_text,'
           'bible_books(book_order)',
       'verse_text': 'ilike.*$pattern*',
+      if (editionId != null) 'edition_id': 'eq.$editionId',
       'order': 'edition_id,bible_books(book_order),chapter_number,verse_number',
       'limit': '$searchLimit',
     });
@@ -90,6 +94,7 @@ class SupabaseBibleRepository implements BibleRepository {
   Future<List<BibleVerseHit>?> _searchByReference(
     BibleCatalog catalog,
     String term,
+    String? editionId,
   ) async {
     final match = RegExp(r'^(.+?)\.?\s*(\d{1,3})(?:\s*[,:.]\s*(\d{1,3}))?$')
         .firstMatch(term);
@@ -99,7 +104,8 @@ class SupabaseBibleRepository implements BibleRepository {
     final plain = normalizeForSearch(wanted);
     final books = [
       for (final edition in catalog.editions)
-        for (final book in edition.books) (edition: edition, book: book),
+        if (editionId == null || edition.id == editionId)
+          for (final book in edition.books) (edition: edition, book: book),
     ];
     String compact(String value) => value.replaceAll(' ', '').toLowerCase();
 

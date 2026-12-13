@@ -13,5 +13,5 @@ abstract interface class BibleRepository {
   });
 
   /// Procura por referência (ex.: "Jo 3,16") ou por palavras do texto.
-  Future<List<BibleVerseHit>> searchVerses(String query);
+  Future<List<BibleVerseHit>> searchVerses(String query, {String? editionId});
 }

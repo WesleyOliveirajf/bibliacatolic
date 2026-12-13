@@ -68,7 +68,10 @@ class _ReaderRepository implements BibleRepository {
   }
 
   @override
-  Future<List<BibleVerseHit>> searchVerses(String query) async => [];
+  Future<List<BibleVerseHit>> searchVerses(
+    String query, {
+    String? editionId,
+  }) async => [];
 }
 
 Future<void> _openReader(

@@ -66,13 +66,17 @@ class LocalBibleRepository implements BibleRepository {
   }
 
   @override
-  Future<List<BibleVerseHit>> searchVerses(String query) async {
+  Future<List<BibleVerseHit>> searchVerses(
+    String query, {
+    String? editionId,
+  }) async {
     final normalizedQuery = normalizeForSearch(query);
     if (normalizedQuery.isEmpty) return const [];
 
     final catalog = await fetchCatalog();
     final results = <BibleVerseHit>[];
     for (final edition in catalog.editions) {
+      if (editionId != null && edition.id != editionId) continue;
       for (final book in edition.books) {
         for (final chapter in book.chapters) {
           for (final verse in chapter.verses) {
