@@ -67,6 +67,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/livros/
     - assets/demo/
     - assets/liturgy/
     - assets/santos/

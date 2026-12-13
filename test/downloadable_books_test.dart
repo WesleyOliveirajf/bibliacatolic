@@ -67,6 +67,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Bíblia Livre'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Baixar João'));
     await tester.pumpAndSettle();
     expect(filename, 'livre-jo.txt');
