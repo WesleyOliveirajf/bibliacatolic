@@ -15,7 +15,7 @@ import 'saint_catalog.dart';
 ///
 /// Os textos das leituras ficam apenas em memória. A reflexão, quando
 /// disponível, vem do servidor e usa o Evangelho do dia como base.
-class RemoteLiturgyRepository implements LiturgyRepository {
+class RemoteLiturgyRepository implements ProgressiveLiturgyRepository {
   RemoteLiturgyRepository(
     this._localSource, {
     http.Client? client,
@@ -31,11 +31,38 @@ class RemoteLiturgyRepository implements LiturgyRepository {
   final GospelReflectionSource? reflections;
   final Duration timeout;
   final Map<DateTime, Future<LiturgicalDay?>> _cache = {};
+  final Map<DateTime, Future<DailyReflection?>> _reflectionCache = {};
 
   @override
-  Future<LiturgicalDay?> fetchDay(DateTime date) {
+  Future<LiturgicalDay?> fetchReadings(DateTime date) {
     final day = DateTime(date.year, date.month, date.day);
     return _cache[day] ??= _loadAndKeep(day);
+  }
+
+  @override
+  Future<LiturgicalDay?> fetchDay(DateTime date) async {
+    final day = await fetchReadings(date);
+    final source = reflections;
+    if (day == null || source == null) return day;
+    final key = DateTime(date.year, date.month, date.day);
+    final pending = _reflectionCache[key] ??= Future<DailyReflection?>.sync(
+      () => source.load(key),
+    );
+    try {
+      final reflection = await pending;
+      if (reflection == null) {
+        if (identical(_reflectionCache[key], pending)) {
+          _reflectionCache.remove(key);
+        }
+        return day;
+      }
+      return day.withReflection(reflection);
+    } catch (_) {
+      if (identical(_reflectionCache[key], pending)) {
+        _reflectionCache.remove(key);
+      }
+      return day;
+    }
   }
 
   /// Só respostas com conteúdo ficam em cache; falhas podem ser repetidas.
@@ -94,8 +121,6 @@ class RemoteLiturgyRepository implements LiturgyRepository {
       celebrationTitle: title,
       collectPrayer: collectPrayer,
     );
-    final generated = await reflections?.load(date);
-
     return LiturgicalDay.fromJson({
       ...celebrationForDate(date),
       // O calendário local não cobre santos; a celebração da API prevalece.
@@ -114,12 +139,11 @@ class RemoteLiturgyRepository implements LiturgyRepository {
           'API Liturgia Diária, um projeto independente, com textos do '
           'Lecionário. Uso em teste, sem autorização para publicação.',
       'readings': readings,
-      'reflection': generated?.toJson() ?? demo['reflection'],
-      'isReflectionDemo': generated == null,
-      'reflectionNotice': generated == null
-          ? 'A reflexão ainda é um texto de demonstração e não acompanha as '
-                'leituras do dia.'
-          : '',
+      'reflection': demo['reflection'],
+      'isReflectionDemo': true,
+      'reflectionNotice':
+          'A reflexão ainda é um texto de demonstração e não acompanha as '
+          'leituras do dia.',
     });
   }
 

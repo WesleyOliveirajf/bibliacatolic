@@ -10,3 +10,10 @@ abstract interface class LiturgyRepository {
   /// por uma data antiga).
   Future<LiturgicalDay?> fetchDay(DateTime date);
 }
+
+/// Permite exibir celebração e leituras antes de completar a reflexão.
+/// [fetchDay] continua entregando o dia completo aos demais consumidores.
+abstract interface class ProgressiveLiturgyRepository
+    implements LiturgyRepository {
+  Future<LiturgicalDay?> fetchReadings(DateTime date);
+}
