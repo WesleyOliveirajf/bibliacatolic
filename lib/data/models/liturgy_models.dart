@@ -195,6 +195,28 @@ class LiturgicalDay {
   final bool isReflectionDemo;
   final String reflectionNotice;
 
+  LiturgicalDay withReflection(DailyReflection value) => LiturgicalDay(
+    isDemo: isDemo,
+    demoNotice: demoNotice,
+    isoDate: isoDate,
+    displayDate: displayDate,
+    liturgicalSeason: liturgicalSeason,
+    liturgicalColorName: liturgicalColorName,
+    liturgicalColorHex: liturgicalColorHex,
+    celebrationRank: celebrationRank,
+    celebrationTitle: celebrationTitle,
+    celebrationImageAsset: celebrationImageAsset,
+    saintOfTheDay: saintOfTheDay,
+    saint: saint,
+    sundayCycle: sundayCycle,
+    weekdayCycle: weekdayCycle,
+    readings: readings,
+    reflection: value,
+    sourceNotice: sourceNotice,
+    isReflectionDemo: false,
+    reflectionNotice: '',
+  );
+
   factory LiturgicalDay.fromJson(Map<String, dynamic> json) {
     final rawReadings = json['readings'] as List<dynamic>? ?? const [];
     final rawReflection =

@@ -49,6 +49,7 @@ class _TodayScreenState extends State<TodayScreen> {
   DateTime? _loadedDate;
   Timer? _midnightTimer;
   int _requestId = 0;
+  Future<LiturgicalDay>? _reflectionRequest;
 
   @override
   void initState() {
@@ -98,9 +99,13 @@ class _TodayScreenState extends State<TodayScreen> {
     _scheduleMidnight(now);
     setState(() {
       _state = const ContentLoading();
+      _reflectionRequest = null;
     });
     try {
-      final day = await widget.repository.fetchDay(date);
+      final repository = widget.repository;
+      final day = await (repository is ProgressiveLiturgyRepository
+          ? repository.fetchReadings(date)
+          : repository.fetchDay(date));
       if (!mounted || requestId != _requestId) return;
       if (day == null) {
         setState(() {
@@ -113,6 +118,13 @@ class _TodayScreenState extends State<TodayScreen> {
       }
       setState(() {
         _state = ContentData(day);
+        if (repository is ProgressiveLiturgyRepository) {
+          _reflectionRequest =
+              Future<LiturgicalDay?>.sync(() => repository.fetchDay(date)).then(
+                (completeDay) => completeDay ?? day,
+                onError: (Object _) => day,
+              );
+        }
       });
     } catch (_) {
       if (!mounted || requestId != _requestId) return;
@@ -184,7 +196,7 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget build(BuildContext context) {
     return switch (_state) {
       ContentLoading() => const LoadingStateView(
-        message: 'Carregando celebração, leituras e reflexão...',
+        message: 'Carregando celebração e leituras...',
       ),
       ContentEmpty(:final title, :final message) => _withOfficialLiturgy(
         EmptyStateView(
@@ -211,7 +223,8 @@ class _TodayScreenState extends State<TodayScreen> {
 
   Widget _buildContent(BuildContext context, LiturgicalDay day) {
     final heading = _pageHeading(context);
-    final date = _loadedDate ?? DateTime.tryParse(day.isoDate) ?? DateTime.now();
+    final date =
+        _loadedDate ?? DateTime.tryParse(day.isoDate) ?? DateTime.now();
     final rosary = RosaryCatalog.forDate(
       date,
       liturgicalSeason: day.liturgicalSeason,
@@ -221,10 +234,7 @@ class _TodayScreenState extends State<TodayScreen> {
       onTap: () => _openRosary(rosary),
     );
     final rosarySection = [
-      const LiturgicalHeading(
-        'Santo Terço',
-        key: Key('today_section_rosary'),
-      ),
+      const LiturgicalHeading('Santo Terço', key: Key('today_section_rosary')),
       const SizedBox(height: 12),
       rosaryCard,
     ];
@@ -263,7 +273,27 @@ class _TodayScreenState extends State<TodayScreen> {
         key: Key('today_section_reflection'),
       ),
       const SizedBox(height: 12),
-      _buildReflectionCard(context, day),
+      if (_reflectionRequest == null)
+        _buildReflectionCard(context, day)
+      else
+        FutureBuilder<LiturgicalDay>(
+          key: ObjectKey(_reflectionRequest),
+          future: _reflectionRequest,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text(
+                    'Carregando reflexão...',
+                    key: Key('today_reflection_loading'),
+                  ),
+                ),
+              );
+            }
+            return _buildReflectionCard(context, snapshot.data ?? day);
+          },
+        ),
     ];
 
     return LayoutBuilder(

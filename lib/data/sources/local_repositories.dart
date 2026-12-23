@@ -129,6 +129,12 @@ class LocalLibraryRepository implements LibraryRepository {
   }) async => const [];
 }
 
+typedef _SearchOutcome = ({
+  List<SearchResult> results,
+  Object? error,
+  StackTrace? stackTrace,
+});
+
 class LocalSearchRepository implements SearchRepository {
   LocalSearchRepository({
     required this.bibleRepository,
@@ -150,102 +156,130 @@ class LocalSearchRepository implements SearchRepository {
       return const [];
     }
 
+    // Future.wait preserva a ordem das fontes, mesmo que terminem fora de ordem.
+    final groups = await Future.wait([
+      for (final source in [
+        SearchScope.bible,
+        SearchScope.today,
+        SearchScope.library,
+      ])
+        if (scope == SearchScope.all || scope == source)
+          _searchSource(query, normalizedQuery, source),
+    ]);
+    // Não confunde uma indisponibilidade de todas as fontes com busca vazia.
+    if (groups.every((group) => group.error != null)) {
+      Error.throwWithStackTrace(groups.first.error!, groups.first.stackTrace!);
+    }
+    return [for (final group in groups) ...group.results];
+  }
+
+  Future<_SearchOutcome> _searchSource(
+    String query,
+    String normalizedQuery,
+    SearchScope source,
+  ) async {
+    try {
+      final results = await switch (source) {
+        SearchScope.bible => _searchBible(query),
+        SearchScope.today => _searchToday(normalizedQuery),
+        SearchScope.library => _searchLibrary(normalizedQuery),
+        SearchScope.all => throw ArgumentError.value(source),
+      };
+      return (results: results, error: null, stackTrace: null);
+    } catch (error, stackTrace) {
+      // Uma fonte com falha não impede os resultados das fontes disponíveis.
+      return (
+        results: const <SearchResult>[],
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<List<SearchResult>> _searchBible(String query) async {
     final results = <SearchResult>[];
-
-    if (scope == SearchScope.all || scope == SearchScope.bible) {
-      var hits = const <BibleVerseHit>[];
-      try {
-        hits = await bibleRepository.searchVerses(query);
-      } catch (_) {
-        // Sem a Bíblia (por exemplo, offline), o restante da busca continua.
-        if (scope == SearchScope.bible) rethrow;
-      }
-      for (final BibleVerseHit(:edition, :book, :chapterNumber, :verse)
-          in hits) {
-        final position = '$chapterNumber,${verse.number}';
-        results.add(
-          SearchResult(
-            id: '${edition.id}:${book.id}:$chapterNumber:${verse.number}',
-            kind: SearchResultKind.bibleVerse,
-            title: '${book.name} $position (${book.abbreviation} $position)',
-            subtitle: edition.shortName,
-            excerpt: verse.text,
-            editionId: edition.id,
-            bookId: book.id,
-            chapterNumber: chapterNumber,
-            verseNumber: verse.number,
-          ),
-        );
-      }
+    final hits = await bibleRepository.searchVerses(query);
+    for (final BibleVerseHit(:edition, :book, :chapterNumber, :verse) in hits) {
+      final position = '$chapterNumber,${verse.number}';
+      results.add(
+        SearchResult(
+          id: '${edition.id}:${book.id}:$chapterNumber:${verse.number}',
+          kind: SearchResultKind.bibleVerse,
+          title: '${book.name} $position (${book.abbreviation} $position)',
+          subtitle: edition.shortName,
+          excerpt: verse.text,
+          editionId: edition.id,
+          bookId: book.id,
+          chapterNumber: chapterNumber,
+          verseNumber: verse.number,
+        ),
+      );
     }
+    return results;
+  }
 
-    if (scope == SearchScope.all || scope == SearchScope.today) {
-      LiturgicalDay? today;
-      try {
-        today = await liturgyRepository.fetchDay(DateTime.now());
-      } catch (_) {
-        // Sem liturgia (por exemplo, offline), a busca local continua.
-        if (scope == SearchScope.today) rethrow;
-      }
-      if (today != null) {
-        for (final reading in today.readings) {
-          final haystack = normalizeForSearch(
-            '${reading.kind} ${reading.reference} ${reading.title} ${reading.fullText}',
-          );
-          if (haystack.contains(normalizedQuery)) {
-            results.add(
-              SearchResult(
-                id: 'reading:${reading.id}',
-                kind: SearchResultKind.todayReading,
-                title: '${reading.kind} — ${reading.title}',
-                subtitle: reading.reference,
-                excerpt: reading.paragraphs.isNotEmpty
-                    ? reading.paragraphs.first
-                    : '',
-                readingId: reading.id,
-              ),
-            );
-          }
-        }
-
-        final reflection = today.reflection;
-        final reflectionHaystack = normalizeForSearch(
-          '${reflection.title} ${reflection.anchorReference} ${reflection.fullText}',
-        );
-        if (reflectionHaystack.contains(normalizedQuery)) {
-          results.add(
-            SearchResult(
-              id: 'reflection:${reflection.id}',
-              kind: SearchResultKind.todayReflection,
-              title: 'Reflexão: ${reflection.title}',
-              subtitle: reflection.anchorReference,
-              excerpt: reflection.anchorExcerpt,
-            ),
-          );
-        }
-      }
-    }
-
-    if (scope == SearchScope.all || scope == SearchScope.library) {
-      final library = await libraryRepository.fetchCatalog();
-      for (final collection in library.collections) {
+  Future<List<SearchResult>> _searchToday(String normalizedQuery) async {
+    final results = <SearchResult>[];
+    final today = await liturgyRepository.fetchDay(DateTime.now());
+    if (today != null) {
+      for (final reading in today.readings) {
         final haystack = normalizeForSearch(
-          '${collection.title} ${collection.subtitle} ${collection.plannedScope} ${collection.statusLabel}',
+          '${reading.kind} ${reading.reference} ${reading.title} ${reading.fullText}',
         );
         if (haystack.contains(normalizedQuery)) {
           results.add(
             SearchResult(
-              id: 'library:${collection.id}',
-              kind: SearchResultKind.libraryCollection,
-              title: collection.title,
-              subtitle: collection.statusLabel,
-              excerpt: collection.subtitle,
+              id: 'reading:${reading.id}',
+              kind: SearchResultKind.todayReading,
+              title: '${reading.kind} — ${reading.title}',
+              subtitle: reading.reference,
+              excerpt: reading.paragraphs.isNotEmpty
+                  ? reading.paragraphs.first
+                  : '',
+              readingId: reading.id,
             ),
           );
         }
       }
-    }
 
+      final reflection = today.reflection;
+      final reflectionHaystack = normalizeForSearch(
+        '${reflection.title} ${reflection.anchorReference} ${reflection.fullText}',
+      );
+      if (reflectionHaystack.contains(normalizedQuery)) {
+        results.add(
+          SearchResult(
+            id: 'reflection:${reflection.id}',
+            kind: SearchResultKind.todayReflection,
+            title: 'Reflexão: ${reflection.title}',
+            subtitle: reflection.anchorReference,
+            excerpt: reflection.anchorExcerpt,
+          ),
+        );
+      }
+    }
+    return results;
+  }
+
+  Future<List<SearchResult>> _searchLibrary(String normalizedQuery) async {
+    final results = <SearchResult>[];
+    final library = await libraryRepository.fetchCatalog();
+    for (final collection in library.collections) {
+      final haystack = normalizeForSearch(
+        '${collection.title} ${collection.subtitle} ${collection.plannedScope} ${collection.statusLabel}',
+      );
+      if (haystack.contains(normalizedQuery)) {
+        results.add(
+          SearchResult(
+            id: 'library:${collection.id}',
+            kind: SearchResultKind.libraryCollection,
+            title: collection.title,
+            subtitle: collection.statusLabel,
+            excerpt: collection.subtitle,
+          ),
+        );
+      }
+    }
     return results;
   }
 }

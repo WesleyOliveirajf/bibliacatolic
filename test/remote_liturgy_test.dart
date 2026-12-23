@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:estudo_biblico/app/app.dart';
+import 'package:estudo_biblico/app/app_settings.dart';
 import 'package:estudo_biblico/data/audio/device_tts_audio_service.dart';
 import 'package:estudo_biblico/data/audio/spoken_text.dart';
 import 'package:estudo_biblico/data/models/search_models.dart';
@@ -9,6 +11,8 @@ import 'package:estudo_biblico/data/sources/gospel_reflection_source.dart';
 import 'package:estudo_biblico/data/sources/local_demo_data_source.dart';
 import 'package:estudo_biblico/data/sources/local_repositories.dart';
 import 'package:estudo_biblico/data/sources/remote_liturgy_repository.dart';
+import 'package:estudo_biblico/features/today/today_screen.dart';
+import 'package:estudo_biblico/features/today/reflection_detail_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -50,6 +54,43 @@ class _FixedReflections extends GospelReflectionSource {
   @override
   Future<DailyReflection?> load(DateTime date) async => reflection;
 }
+
+class _ControlledReflections extends GospelReflectionSource {
+  _ControlledReflections(this.loader);
+
+  final Future<DailyReflection?> Function(DateTime) loader;
+  int calls = 0;
+
+  @override
+  Future<DailyReflection?> load(DateTime date) {
+    calls++;
+    return loader(date);
+  }
+}
+
+DailyReflection _reflection(String title) => DailyReflection.fromJson({
+  'id': title,
+  'title': title,
+  'anchorReference': 'Mt 1',
+  'anchorExcerpt': 'Dois.',
+  'body': 'Uma meditação de teste sobre o Evangelho.',
+});
+
+Widget _today(
+  RemoteLiturgyRepository repository,
+  DateTime date,
+  AppSettingsController settings,
+  DeviceTtsAudioService audio,
+) => MaterialApp(
+  home: Scaffold(
+    body: TodayScreen(
+      repository: repository,
+      referenceDate: date,
+      settings: settings,
+      audioService: audio,
+    ),
+  ),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -146,6 +187,201 @@ void main() {
     expect(await remote.fetchDay(date), isNotNull);
     expect(await remote.fetchDay(date), isNotNull);
     expect(calls, 2);
+  });
+
+  test(
+    'leituras ficam disponíveis enquanto a reflexão está pendente',
+    () async {
+      final pending = Completer<DailyReflection?>();
+      final reflections = _ControlledReflections((_) => pending.future);
+      var calls = 0;
+      final remote = RemoteLiturgyRepository(
+        LocalDemoDataSource(),
+        client: MockClient((_) async {
+          calls++;
+          return _json(_payload());
+        }),
+        reflections: reflections,
+      );
+      final complete = remote.fetchDay(date);
+      var finished = false;
+      unawaited(complete.then((_) => finished = true));
+      final readings = (await remote.fetchReadings(date))!;
+      expect(readings.readings, hasLength(5));
+      expect(readings.isReflectionDemo, isTrue);
+      expect(finished, isFalse);
+
+      // Outra hora do mesmo dia compartilha a requisição de reflexão.
+      final another = remote.fetchDay(DateTime(2026, 11, 30, 22));
+      await Future<void>.delayed(Duration.zero);
+      expect(reflections.calls, 1);
+      pending.complete(_reflection('Meditação pronta'));
+      final days = await Future.wait([complete, another]);
+      for (final day in days) {
+        expect(day!.reflection.title, 'Meditação pronta');
+        expect(day.isReflectionDemo, isFalse);
+        expect(day.reflectionNotice, isEmpty);
+        expect(day.readings, same(readings.readings));
+        expect(day.isoDate, readings.isoDate);
+        expect(day.saint, same(readings.saint));
+        expect(day.sourceNotice, readings.sourceNotice);
+      }
+      await remote.fetchDay(date);
+      expect(calls, 1);
+      expect(reflections.calls, 1);
+    },
+  );
+
+  for (final throwsError in [false, true]) {
+    test(
+      'reflexão ${throwsError ? 'com erro' : 'ausente'} preserva leituras e permite nova tentativa',
+      () async {
+        final reflections = _ControlledReflections((_) async {
+          if (throwsError) throw StateError('offline');
+          return null;
+        });
+        final remote = RemoteLiturgyRepository(
+          LocalDemoDataSource(),
+          client: MockClient((_) async => _json(_payload())),
+          reflections: reflections,
+        );
+        for (var i = 0; i < 2; i++) {
+          final day = (await remote.fetchDay(date))!;
+          expect(day.readings, hasLength(5));
+          expect(day.isReflectionDemo, isTrue);
+          expect(day.reflectionNotice, isNotEmpty);
+        }
+        expect(reflections.calls, 2);
+      },
+    );
+  }
+
+  test('não consulta reflexão quando a data não tem leituras', () async {
+    final reflections = _ControlledReflections(
+      (_) async => _reflection('Não usar'),
+    );
+    final remote = RemoteLiturgyRepository(
+      LocalDemoDataSource(),
+      client: MockClient((_) async => _json({}, 404)),
+      reflections: reflections,
+    );
+    expect(await remote.fetchDay(date), isNull);
+    expect(reflections.calls, 0);
+  });
+
+  testWidgets(
+    'Hoje mostra leituras antes da reflexão e abre a meditação recebida',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final pending = Completer<DailyReflection?>();
+      final remote = RemoteLiturgyRepository(
+        LocalDemoDataSource(),
+        client: MockClient((_) async => _json(_payload())),
+        reflections: _ControlledReflections((_) => pending.future),
+      );
+      final settings = AppSettingsController();
+      final audio = DeviceTtsAudioService(engine: FakeTtsEngine());
+      addTearDown(settings.dispose);
+      addTearDown(audio.dispose);
+      await tester.pumpWidget(_today(remote, date, settings, audio));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('today_reading_api-primeiraLeitura-0')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('today_reflection_loading')), findsOneWidget);
+
+      pending.complete(_reflection('Meditação recebida'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('today_reflection_loading')), findsNothing);
+      final card = find.byKey(const Key('today_reflection_card'));
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      final detail = tester.widget<ReflectionDetailScreen>(
+        find.byType(ReflectionDetailScreen),
+      );
+      expect(detail.reflection.title, 'Meditação recebida');
+      expect(detail.isDemo, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'falha na reflexão mantém a tela Hoje e a demonstração identificada',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final pending = Completer<DailyReflection?>();
+      final remote = RemoteLiturgyRepository(
+        LocalDemoDataSource(),
+        client: MockClient((_) async => _json(_payload())),
+        reflections: _ControlledReflections((_) => pending.future),
+      );
+      final settings = AppSettingsController();
+      final audio = DeviceTtsAudioService(engine: FakeTtsEngine());
+      addTearDown(settings.dispose);
+      addTearDown(audio.dispose);
+      await tester.pumpWidget(_today(remote, date, settings, audio));
+      await tester.pumpAndSettle();
+      pending.completeError(StateError('offline'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('today_reading_api-primeiraLeitura-0')),
+        findsOneWidget,
+      );
+      final card = find.byKey(const Key('today_reflection_card'));
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      final detail = tester.widget<ReflectionDetailScreen>(
+        find.byType(ReflectionDetailScreen),
+      );
+      expect(detail.isDemo, isTrue);
+      expect(detail.demoNotice, isNotEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('uma reflexão atrasada não substitui a reflexão da nova data', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final oldDate = DateTime(2026, 11, 29);
+    final currentDate = DateTime(2026, 11, 30);
+    final oldReflection = Completer<DailyReflection?>();
+    final currentReflection = Completer<DailyReflection?>();
+    final remote = RemoteLiturgyRepository(
+      LocalDemoDataSource(),
+      client: MockClient(
+        (request) async => _json(
+          _payload(date: '${request.url.queryParameters['dia']}/11/2026'),
+        ),
+      ),
+      reflections: _ControlledReflections(
+        (date) =>
+            date == oldDate ? oldReflection.future : currentReflection.future,
+      ),
+    );
+    final settings = AppSettingsController();
+    final audio = DeviceTtsAudioService(engine: FakeTtsEngine());
+    addTearDown(settings.dispose);
+    addTearDown(audio.dispose);
+    await tester.pumpWidget(_today(remote, oldDate, settings, audio));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_today(remote, currentDate, settings, audio));
+    await tester.pumpAndSettle();
+    currentReflection.complete(_reflection('Reflexão atual'));
+    await tester.pumpAndSettle();
+    oldReflection.complete(_reflection('Reflexão antiga'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reflexão atual'), findsOneWidget);
+    expect(find.text('Reflexão antiga'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   test('data sem liturgia retorna vazio', () async {
