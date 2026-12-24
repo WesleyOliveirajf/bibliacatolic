@@ -97,3 +97,55 @@ test('não gera para uma data distante', async () => {
   });
   assert.equal(response.status, 400);
 });
+
+const answer = () =>
+  new Response(
+    JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({
+        title: 'Testemunha da luz',
+        body: 'Primeiro parágrafo da meditação.\n\nSegundo parágrafo da meditação.',
+        meditationQuestion: 'Onde posso testemunhar hoje?',
+        closingPrayer: 'Senhor, fazei-nos testemunhas.',
+      }) }] } }],
+    }),
+  );
+
+const generation = (fetcher) => ({
+  apiKey: 'key',
+  model: 'test-model',
+  today,
+  loadGospel: async () => gospel,
+  loadCached: async () => null,
+  save: async () => {},
+  fetcher,
+  wait: async () => {},
+});
+
+test('reserva tokens para o modelo pensar e ainda escrever', async () => {
+  let limit;
+  await handleDailyReflection(request({}), generation(async (_url, options) => {
+    limit = JSON.parse(options.body).generationConfig.maxOutputTokens;
+    return answer();
+  }));
+  assert.ok(limit >= 8192, `limite baixo: ${limit}`);
+});
+
+test('tenta de novo quando o Gemini está sobrecarregado', async () => {
+  let calls = 0;
+  const response = await handleDailyReflection(request({}), generation(async () => {
+    calls += 1;
+    return calls === 1 ? new Response('', { status: 503 }) : answer();
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(calls, 2);
+});
+
+test('desiste depois de três respostas de sobrecarga', async () => {
+  let calls = 0;
+  const response = await handleDailyReflection(request({}), generation(async () => {
+    calls += 1;
+    return new Response('', { status: 503 });
+  }));
+  assert.equal(response.status, 502);
+  assert.equal(calls, 3);
+});
