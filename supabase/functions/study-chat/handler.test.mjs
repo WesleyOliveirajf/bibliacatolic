@@ -5,9 +5,13 @@ import { handleStudyChat } from './handler.mjs';
 const options = { apiKey: 'test-key', model: 'test-model', reserve: async () => true, verify: async (body) => body };
 const request = (body) => new Request('http://localhost', { method: 'POST', body: JSON.stringify(body) });
 
-test('rejeita pergunta sem texto das fontes', async () => {
-  const response = await handleStudyChat(request({ question: 'O que é a fé?', topics: [{ title: 'Fé', range: '§ 1' }] }), options);
-  assert.equal(response.status, 422);
+const semVerificacao = 'Não foram encontrados trechos para verificar esta resposta.\n\n';
+const answering = { ...options, fetcher: async () => Response.json({ candidates: [{ content: { parts: [{ text: 'Explicação geral.' }] } }] }) };
+
+test('avisa quando responde sem texto das fontes', async () => {
+  const response = await handleStudyChat(request({ question: 'O que é a fé?', topics: [{ title: 'Fé', range: '§ 1' }] }), answering);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).answer, `${semVerificacao}Explicação geral.`);
 });
 
 test('envia fontes ao Gemini e recebe a resposta', async () => {
@@ -35,7 +39,7 @@ test('bloqueia quando o limite diário é atingido', async () => {
   assert.equal(response.status, 429);
 });
 
-test('recusa fontes com textos vazios', async () => {
-  const response = await handleStudyChat(request({ question: 'O que é fé?', verses: [{ reference: 'Jo 3,16', text: '  ' }] }), options);
-  assert.equal(response.status, 422);
+test('não conta textos vazios como fonte', async () => {
+  const response = await handleStudyChat(request({ question: 'O que é fé?', verses: [{ reference: 'Jo 3,16', text: '  ' }] }), answering);
+  assert.equal((await response.json()).answer, `${semVerificacao}Explicação geral.`);
 });

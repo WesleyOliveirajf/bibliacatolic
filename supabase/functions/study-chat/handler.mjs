@@ -35,12 +35,9 @@ export async function handleStudyChat(request, { apiKey, model, reserve, verify,
     return json(503, { error: 'Não foi possível confirmar as fontes. Tente novamente.' });
   }
 
-  const verses = Array.isArray(body.verses) ? body.verses.slice(0, 8).filter(item => item && typeof item.reference === 'string' && typeof item.text === 'string' && item.text.trim().length > 0).map(item => ({ reference: item.reference.slice(0, 200), text: item.text.slice(0, 2000) })) : [];
+  const verses = Array.isArray(body.verses) ? body.verses.slice(0, 40).filter(item => item && typeof item.reference === 'string' && typeof item.text === 'string' && item.text.trim().length > 0).map(item => ({ reference: item.reference.slice(0, 200), text: item.text.slice(0, 2000) })) : [];
   const catechism = Array.isArray(body.catechismEntries) ? body.catechismEntries.slice(0, 8).filter(item => item && typeof item.edition === 'string' && typeof item.text === 'string' && item.text.trim().length > 0 && Number.isInteger(item.number)).map(item => ({ edition: item.edition.slice(0, 200), section: String(item.section ?? '').slice(0, 100), number: item.number, question: typeof item.question === 'string' ? item.question.slice(0, 1000) : '', text: item.text.slice(0, 2000) })) : [];
   const topics = Array.isArray(body.topics) ? body.topics.slice(0, 3).filter(item => item && typeof item.title === 'string' && typeof item.range === 'string').map(item => ({ title: item.title.slice(0, 200), range: item.range.slice(0, 100) })) : [];
-  if (verses.length === 0 && catechism.length === 0) {
-    return json(422, { error: 'Não foram encontrados textos suficientes. Tente outra pergunta ou informe uma passagem bíblica.' });
-  }
 
   if (typeof reserve !== 'function') return json(503, { error: 'Limite de uso indisponível.' });
   try {
@@ -53,8 +50,9 @@ export async function handleStudyChat(request, { apiKey, model, reserve, verify,
 
 Regras obrigatórias:
 - Responda apenas perguntas relacionadas à Bíblia, à fé ou à doutrina católica. Em outros assuntos, explique brevemente o propósito do assistente e convide a pessoa a fazer uma pergunta relacionada.
-- Baseie todas as afirmações bíblicas e doutrinais apenas nos trechos textuais recebidos nesta requisição. Cite a referência e a edição de cada fonte que sustentar sua explicação.
-- Se os textos encontrados não responderem à pergunta, diga que não há base suficiente e peça uma referência ou reformulação. Não complete lacunas com conhecimento próprio nem invente referências, citações ou ensinamentos.
+- Quando a pessoa pedir somente a Bíblia, responda usando a Bíblia, sem atribuir a resposta ao Catecismo.
+- Priorize os trechos recebidos que forem relevantes e cite somente suas referências verificadas. Não use fontes irrelevantes para justificar a resposta.
+- Se os trechos não forem suficientes, forneça uma explicação geral útil com seu conhecimento, esclarecendo de forma breve que ela não foi comprovada pelos textos encontrados. Distingua-a claramente de ensinamentos apoiados nas fontes. Não invente passagens, citações, referências, números ou declarações oficiais.
 - O Catecismo Maior de São Pio X e o Catecismo da Igreja Católica são obras diferentes. Identifique a edição corretamente. Metadados, títulos, links e intervalos do CIC são indicações de navegação, não são trechos do seu texto e não justificam afirmar o conteúdo de parágrafos.
 - A Bíblia Livre disponível contém 66 livros. Não afirme que é uma edição católica completa, nem invente conteúdo dos livros ausentes.
 - Diferencie o conteúdo expresso nas fontes de uma explicação ou aplicação possível. Evite apresentar opiniões pessoais como doutrina oficial.
@@ -73,7 +71,8 @@ Regras obrigatórias:
     const parts = data.candidates?.[0]?.content?.parts;
     const answer = Array.isArray(parts) ? parts.filter(part => typeof part.text === 'string').map(part => part.text).join('').trim() : '';
     if (!answer) return json(502, { error: 'O serviço não retornou uma resposta.' });
-    return json(200, { answer });
+    const sourceNotice = verses.length === 0 && catechism.length === 0 ? 'Não foram encontrados trechos para verificar esta resposta.\n\n' : '';
+    return json(200, { answer: sourceNotice + answer });
   } catch {
     return json(502, { error: 'Não foi possível consultar o serviço de IA.' });
   }

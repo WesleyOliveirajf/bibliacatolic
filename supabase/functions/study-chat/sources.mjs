@@ -14,7 +14,8 @@ export async function verifySources(body, { url, key, fetcher = fetch }) {
   // Apenas identificadores sem operadores PostgREST entram nos filtros em lote.
   const validId = value => typeof value === 'string' && /^[\p{L}\p{N}_-]{1,100}$/u.test(value);
   const validNumber = value => Number.isSafeInteger(value) && value > 0;
-  const bible = (Array.isArray(body.verses) ? body.verses.slice(0, 8) : [])
+  const requested = Array.isArray(body.verses) ? body.verses.slice(0, 40) : [];
+  const bible = requested
     .filter(item => item && validId(item.editionId) && validId(item.bookId) && validNumber(item.chapter) && validNumber(item.number));
   const catechism = (Array.isArray(body.catechismEntries) ? body.catechismEntries.slice(0, 8) : [])
     .filter(item => item && validId(item.editionId) && validId(item.section) && validNumber(item.number));
@@ -60,5 +61,10 @@ export async function verifySources(body, { url, key, fetcher = fetch }) {
     if (!text?.body_text || !edition?.title || edition.content_kind !== 'catechism') return null;
     return { edition: edition.title, section: item.section, number: text.entry_number, question: text.question_text, text: text.body_text };
   });
-  return { ...body, verses: verses.filter(Boolean), catechismEntries: entries.filter(Boolean), topics: [] };
+  const found = verses.filter(Boolean);
+  // Passagem pedida por inteiro: responder com parte dela mudaria o sentido.
+  if (body.requireAllVerses === true && (requested.length === 0 || found.length !== requested.length)) {
+    throw new Error('Passagem incompleta');
+  }
+  return { ...body, verses: found, catechismEntries: entries.filter(Boolean), topics: [] };
 }

@@ -52,12 +52,12 @@ test('valida 8 versículos e 8 entradas com apenas 4 consultas em paralelo', asy
   assert.equal(editions.searchParams.get('text_available'), 'eq.true');
 });
 
-test('filtros mantêm as tuplas completas e respeitam o limite de 8 fontes', async () => {
+test('filtros mantêm as tuplas completas e respeitam o limite de 40 versículos', async () => {
   const calls = [];
   await verifySources({ verses: [
     { editionId: 'ed1', bookId: 'John', chapter: 3, number: 16 },
     { editionId: 'ed2', bookId: 'Mark', chapter: 1, number: 2 },
-    ...Array.from({ length: 7 }, () => ({ editionId: 'ed1', bookId: 'John', chapter: 3, number: 16 })),
+    ...Array.from({ length: 38 }, () => ({ editionId: 'ed1', bookId: 'John', chapter: 3, number: 16 })),
     { editionId: 'fora', bookId: 'Luke', chapter: 1, number: 1 },
   ] }, {
     url: 'https://example.org', key: 'publica',
@@ -121,4 +121,20 @@ test('falha de consulta ou resposta inválida impede validar fontes', async () =
   for (const response of [() => new Response('', { status: 503 }), () => Response.json({ erro: true })]) {
     await assert.rejects(verifySources(body, { url: 'https://example.org', key: 'publica', fetcher: async () => response() }));
   }
+});
+
+test('recusa passagem incompleta quando todos os versículos são exigidos', async () => {
+  const fetcher = async (url) => {
+    const table = url.pathname.split('/').pop();
+    return Response.json(table === 'bible_verses'
+      ? [{ edition_id: 'ed', book_code: 'John', chapter_number: 3, verse_number: 16, verse_text: 'Texto' }]
+      : table === 'bible_books' ? [{ edition_id: 'ed', book_code: 'John', name: 'João' }]
+      : [{ id: 'ed', title: 'Edição', content_kind: 'bible' }]);
+  };
+  const verse = number => ({ editionId: 'ed', bookId: 'John', chapter: 3, number });
+  const config = { url: 'https://example.org', key: 'publica', fetcher };
+  await assert.rejects(verifySources({ requireAllVerses: true, verses: [verse(16), verse(17)] }, config), /incompleta/);
+  await assert.rejects(verifySources({ requireAllVerses: true, verses: [] }, config), /incompleta/);
+  const result = await verifySources({ requireAllVerses: true, verses: [verse(16)] }, config);
+  assert.equal(result.verses.length, 1);
 });
