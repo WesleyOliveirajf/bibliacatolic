@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../audio/spoken_text.dart';
 import '../models/liturgy_models.dart';
 import '../repositories/liturgy_repository.dart';
 import 'gospel_reflection_source.dart';
@@ -14,7 +15,8 @@ import 'saint_catalog.dart';
 /// <https://github.com/Dancrf/liturgia-diaria>
 ///
 /// Os textos das leituras ficam apenas em memória. A reflexão, quando
-/// disponível, vem do servidor e usa o Evangelho do dia como base.
+/// disponível, vem do servidor e usa o Evangelho do dia como base. Sem ela, um
+/// roteiro de leitura orante é montado com o próprio Evangelho.
 class RemoteLiturgyRepository implements ProgressiveLiturgyRepository {
   RemoteLiturgyRepository(
     this._localSource, {
@@ -139,12 +141,68 @@ class RemoteLiturgyRepository implements ProgressiveLiturgyRepository {
           'API Liturgia Diária, um projeto independente, com textos do '
           'Lecionário. Uso em teste, sem autorização para publicação.',
       'readings': readings,
-      'reflection': demo['reflection'],
-      'isReflectionDemo': true,
-      'reflectionNotice':
-          'A reflexão ainda é um texto de demonstração e não acompanha as '
-          'leituras do dia.',
+      ..._reflectionFields(date, readings, demo['reflection']),
     });
+  }
+
+  /// Reflexão usada até o servidor entregar a meditação do dia: um roteiro
+  /// fixo, com frases copiadas do Evangelho. O texto de demonstração só
+  /// aparece quando a data não traz Evangelho.
+  Map<String, dynamic> _reflectionFields(
+    DateTime date,
+    List<Map<String, dynamic>> readings,
+    Object? demo,
+  ) {
+    final gospel = readings
+        .where((reading) => '${reading['id']}'.startsWith('api-evangelho-'))
+        .firstOrNull;
+    if (gospel == null) {
+      return {
+        'reflection': demo,
+        'isReflectionDemo': true,
+        'reflectionNotice':
+            'A reflexão ainda é um texto de demonstração e não acompanha as '
+            'leituras do dia.',
+      };
+    }
+
+    final sentences = spokenText(
+      (gospel['paragraphs'] as List<String>).join(' '),
+    ).split(RegExp(r'(?<=\.|[.!?]”)\s+'));
+    final reference = '${gospel['reference']}';
+    final name = reference.isEmpty ? 'o Evangelho de hoje' : reference;
+
+    return {
+      'isReflectionDemo': false,
+      'reflectionNotice': '',
+      'reflection': DailyReflection(
+        id: 'reflection-guide-${date.year}-${date.month}-${date.day}',
+        title: 'Rezar com o Evangelho de hoje',
+        anchorReference: reference,
+        anchorExcerpt: _excerpt(sentences.first),
+        body:
+            'Leia $name sem pressa, do começo ao fim. Repare em quem fala, '
+            'no que acontece e na palavra ou frase que mais prende a sua '
+            'atenção.\n\n'
+            'Releia esse trecho em silêncio. Pergunte o que ele mostra sobre '
+            'Deus, o que toca na sua vida hoje e que passo concreto você pode '
+            'dar. Depois, fale com o Senhor sobre isso.',
+        supportingQuote: _excerpt(sentences.last),
+        supportingReference: reference,
+        meditationQuestion:
+            'Que palavra deste Evangelho você quer levar consigo hoje?',
+        closingPrayer:
+            'Senhor, abri o nosso coração para escutar a vossa Palavra e '
+            'dai-nos a graça de vivê-la neste dia. Amém.',
+        editorialStatus: 'Roteiro de leitura orante do Evangelho do dia',
+      ).toJson(),
+    };
+  }
+
+  static String _excerpt(String text, {int maxLength = 280}) {
+    if (text.length <= maxLength) return text;
+    final cut = text.lastIndexOf(' ', maxLength - 1);
+    return '${text.substring(0, cut > 0 ? cut : maxLength - 1)}…';
   }
 
   /// Converte os grupos da API na ordem em que são proclamados.

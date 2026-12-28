@@ -116,7 +116,7 @@ void main() {
       'ano': '2026',
     });
     expect(day.isDemo, isFalse);
-    expect(day.isReflectionDemo, isTrue);
+    expect(day.isReflectionDemo, isFalse);
     expect(day.celebrationTitle, 'Festa de teste');
     expect(day.liturgicalColorHex, '#A42C32');
     expect(day.liturgicalSeason, 'Advento');
@@ -160,6 +160,35 @@ void main() {
       expect(day.reflection.anchorReference, 'Mt 1');
     },
   );
+
+  test('sem reflexão da IA, o roteiro usa o Evangelho do dia', () async {
+    final payload = _payload();
+    (payload['leituras'] as Map)['evangelho'] = [
+      {
+        'referencia': 'Mt 2, 13-18',
+        'texto':
+            '13Depois que os magos partiram, o Anjo apareceu a José. '
+            '14José levantou-se de noite e partiu para o Egito.',
+      },
+    ];
+
+    final day = (await repository((_) async => _json(payload)).fetchDay(date))!;
+    final reflection = day.reflection;
+
+    expect(reflection.anchorReference, 'Mt 2, 13-18');
+    expect(
+      reflection.anchorExcerpt,
+      'Depois que os magos partiram, o Anjo apareceu a José.',
+    );
+    expect(
+      reflection.supportingQuote,
+      'José levantou-se de noite e partiu para o Egito.',
+    );
+    expect(reflection.supportingReference, 'Mt 2, 13-18');
+    expect(reflection.body, contains('Mt 2, 13-18'));
+    expect(reflection.fullText, isNot(contains('SDD')));
+    expect(reflection.editorialStatus, contains('Roteiro'));
+  });
 
   test('divide leituras longas em trechos curtos sem perder texto', () async {
     final long = List.filled(60, 'Uma frase de teste bem comum.').join(' ');
@@ -208,7 +237,7 @@ void main() {
       unawaited(complete.then((_) => finished = true));
       final readings = (await remote.fetchReadings(date))!;
       expect(readings.readings, hasLength(5));
-      expect(readings.isReflectionDemo, isTrue);
+      expect(readings.reflection.anchorReference, 'Mt 1');
       expect(finished, isFalse);
 
       // Outra hora do mesmo dia compartilha a requisição de reflexão.
@@ -248,8 +277,8 @@ void main() {
         for (var i = 0; i < 2; i++) {
           final day = (await remote.fetchDay(date))!;
           expect(day.readings, hasLength(5));
-          expect(day.isReflectionDemo, isTrue);
-          expect(day.reflectionNotice, isNotEmpty);
+          expect(day.reflection.anchorReference, 'Mt 1');
+          expect(day.reflection.editorialStatus, contains('Roteiro'));
         }
         expect(reflections.calls, 2);
       },
@@ -310,7 +339,7 @@ void main() {
   );
 
   testWidgets(
-    'falha na reflexão mantém a tela Hoje e a demonstração identificada',
+    'falha na reflexão mantém a tela Hoje com o roteiro do Evangelho',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1280, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -340,8 +369,8 @@ void main() {
       final detail = tester.widget<ReflectionDetailScreen>(
         find.byType(ReflectionDetailScreen),
       );
-      expect(detail.isDemo, isTrue);
-      expect(detail.demoNotice, isNotEmpty);
+      expect(detail.isDemo, isFalse);
+      expect(detail.reflection.anchorReference, 'Mt 1');
       expect(tester.takeException(), isNull);
     },
   );
