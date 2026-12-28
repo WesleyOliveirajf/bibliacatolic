@@ -91,6 +91,7 @@ export async function handleDailyReflection(request, {
   loadCached,
   save,
   fetcher = fetch,
+  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return json(405, { error: 'Método não permitido.' });
@@ -130,30 +131,43 @@ export async function handleDailyReflection(request, {
   }
 
   let generated;
+  let diagnostic;
   try {
-    const response = await fetcher(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: instruction }] },
-          contents: [{ role: 'user', parts: [{ text: JSON.stringify({ date, reference: gospel.reference, gospel: gospel.text }) }] }],
-          generationConfig: { maxOutputTokens: 2048, temperature: 0.4, responseMimeType: 'application/json' },
-        }),
-        signal: AbortSignal.timeout(50000),
-      },
-    );
+    // O Gemini responde 503 quando está sobrecarregado; costuma passar em segundos.
+    let response;
+    for (let attempt = 1; ; attempt += 1) {
+      response = await fetcher(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: instruction }] },
+            contents: [{ role: 'user', parts: [{ text: JSON.stringify({ date, reference: gospel.reference, gospel: gospel.text }) }] }],
+            generationConfig: { maxOutputTokens: 8192, temperature: 0.4, responseMimeType: 'application/json' },
+          }),
+          signal: AbortSignal.timeout(50000),
+        },
+      );
+      if (response.status !== 503 || attempt === 3) break;
+      await wait(attempt * 2000);
+    }
     if (response.status === 429) return json(429, { error: 'Limite de uso atingido. Tente novamente mais tarde.' });
-    if (!response.ok) return json(502, { error: 'O serviço de IA está indisponível.' });
+    if (!response.ok) {
+      console.error('Reflexão: Gemini respondeu', response.status);
+      return json(502, { error: 'O serviço de IA está indisponível.', upstreamStatus: response.status });
+    }
     const data = await response.json();
-    const parts = data.candidates?.[0]?.content?.parts;
+    const candidate = data.candidates?.[0];
+    diagnostic = { finishReason: candidate?.finishReason, usage: data.usageMetadata };
+    const parts = candidate?.content?.parts;
     const answer = Array.isArray(parts) ? parts.filter((part) => typeof part.text === 'string').map((part) => part.text).join('').trim() : '';
     generated = answer ? parseModelJson(answer) : null;
-  } catch {
-    return json(502, { error: 'Não foi possível consultar o serviço de IA.' });
+  } catch (error) {
+    console.error('Reflexão: falha na IA', error?.message, diagnostic);
+    return json(502, { error: 'Não foi possível consultar o serviço de IA.', diagnostic });
   }
-  if (!generated) return json(502, { error: 'A reflexão não veio num formato utilizável.' });
+  if (!generated) return json(502, { error: 'A reflexão não veio num formato utilizável.', diagnostic });
 
   const fallback = sentences(gospel.text);
   const anchor = isLiteralExcerpt(gospel.text, generated.anchorExcerpt ?? '')
