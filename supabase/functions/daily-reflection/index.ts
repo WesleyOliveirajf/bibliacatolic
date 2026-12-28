@@ -18,7 +18,8 @@ Deno.serve((request: Request) => {
   const key = serviceKey();
   return handleDailyReflection(request, {
     apiKey: Deno.env.get('GEMINI_API_KEY'),
-    model: Deno.env.get('GEMINI_MODEL'),
+    // Fixo no código: o modelo de GEMINI_MODEL não respondia dentro do prazo.
+    model: 'gemini-3.5-flash-lite',
     loadGospel: async (date: string) => {
       const [year, month, day] = date.split('-');
       const response = await fetch(
