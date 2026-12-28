@@ -28,7 +28,8 @@ class GospelReflectionSource {
             },
             body: jsonEncode({'date': iso}),
           )
-          .timeout(const Duration(seconds: 45));
+          // Maior que o prazo da chamada à IA no servidor (50 s).
+          .timeout(const Duration(seconds: 75));
       if (response.statusCode != 200) return null;
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       final reflection = data is Map<String, dynamic>

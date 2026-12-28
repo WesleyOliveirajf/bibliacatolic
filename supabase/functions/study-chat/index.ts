@@ -17,7 +17,8 @@ async function reserveRequest(): Promise<boolean> {
 
 Deno.serve((request: Request) => handleStudyChat(request, {
   apiKey: Deno.env.get('GEMINI_API_KEY'),
-  model: Deno.env.get('GEMINI_MODEL'),
+  // Fixo no código: o modelo de GEMINI_MODEL não respondia dentro do prazo.
+  model: 'gemini-3.5-flash-lite',
   reserve: reserveRequest,
   verify: (body: unknown) => {
     const keys = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') ?? '{}');

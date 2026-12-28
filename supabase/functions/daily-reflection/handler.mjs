@@ -135,6 +135,8 @@ export async function handleDailyReflection(request, {
   try {
     // O Gemini responde 503 quando está sobrecarregado; costuma passar em segundos.
     let response;
+    // Sem limite, o raciocínio do modelo passa do prazo da chamada.
+    let thinkingConfig = { thinkingLevel: 'low' };
     for (let attempt = 1; ; attempt += 1) {
       response = await fetcher(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -144,11 +146,17 @@ export async function handleDailyReflection(request, {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: instruction }] },
             contents: [{ role: 'user', parts: [{ text: JSON.stringify({ date, reference: gospel.reference, gospel: gospel.text }) }] }],
-            generationConfig: { maxOutputTokens: 8192, temperature: 0.4, responseMimeType: 'application/json' },
+            generationConfig: { maxOutputTokens: 8192, temperature: 0.4, responseMimeType: 'application/json', thinkingConfig },
           }),
           signal: AbortSignal.timeout(50000),
         },
       );
+      // Modelos que não conhecem o nível de raciocínio respondem 400.
+      if (response.status === 400 && thinkingConfig) {
+        thinkingConfig = undefined;
+        attempt -= 1;
+        continue;
+      }
       if (response.status !== 503 || attempt === 3) break;
       await wait(attempt * 2000);
     }
@@ -165,7 +173,7 @@ export async function handleDailyReflection(request, {
     generated = answer ? parseModelJson(answer) : null;
   } catch (error) {
     console.error('Reflexão: falha na IA', error?.message, diagnostic);
-    return json(502, { error: 'Não foi possível consultar o serviço de IA.', diagnostic });
+    return json(502, { error: 'Não foi possível consultar o serviço de IA.', reason: error?.name, diagnostic });
   }
   if (!generated) return json(502, { error: 'A reflexão não veio num formato utilizável.', diagnostic });
 

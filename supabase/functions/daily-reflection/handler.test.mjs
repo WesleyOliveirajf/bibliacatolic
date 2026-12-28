@@ -149,3 +149,31 @@ test('desiste depois de três respostas de sobrecarga', async () => {
   assert.equal(response.status, 502);
   assert.equal(calls, 3);
 });
+
+test('pede pouco raciocínio para responder dentro do prazo', async () => {
+  let config;
+  await handleDailyReflection(request({}), generation(async (_url, options) => {
+    config = JSON.parse(options.body).generationConfig;
+    return answer();
+  }));
+  assert.equal(config.thinkingConfig.thinkingLevel, 'low');
+});
+
+test('repete sem o ajuste quando o modelo não aceita o nível de raciocínio', async () => {
+  const configs = [];
+  const response = await handleDailyReflection(request({}), generation(async (_url, options) => {
+    configs.push(JSON.parse(options.body).generationConfig);
+    return configs.length === 1 ? new Response('', { status: 400 }) : answer();
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(configs.length, 2);
+  assert.equal(configs[1].thinkingConfig, undefined);
+});
+
+test('informa quando a IA estoura o prazo', async () => {
+  const response = await handleDailyReflection(request({}), generation(async () => {
+    throw new DOMException('tempo esgotado', 'TimeoutError');
+  }));
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).reason, 'TimeoutError');
+});
